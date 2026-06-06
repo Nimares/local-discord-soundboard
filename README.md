@@ -1,0 +1,45 @@
+# Sound Board
+
+A local soundboard prototype for online chats, primarily Discord.
+
+The current implementation is a dependency-free browser app. It focuses on the first required workflow: directly adding your own local sounds and building a reusable clip board.
+
+## Current Features
+
+- Direct local upload with file picker or drag and drop
+- Persistent local storage through IndexedDB
+- Per-clip playback, volume, favorite state, tags, and shortcut key
+- Search, tag filtering, favorites filter, recent filter, random visible clip, and stop all
+- Waveform preview generated locally in the browser
+- No account, server, or cloud storage
+
+## Running
+
+Recommended local run:
+
+```bash
+python3 -m http.server 4173 --bind 127.0.0.1
+```
+
+Then open `http://127.0.0.1:4173/` in a modern Chromium-based browser.
+
+For Discord use, route the browser or future desktop app output into a virtual microphone device, then select that device as Discord's input:
+
+- macOS: BlackHole
+- Windows: VB-CABLE
+- Linux: PipeWire/PulseAudio virtual sink
+
+## Roadmap
+
+1. Package as a desktop app with Tauri or Electron.
+2. Add global hotkeys that work while Discord is focused.
+3. Add output-device selection and routing controls.
+4. Add clip trimming, normalization, and fade in/out.
+5. Add import/export of soundboard libraries.
+6. Optional: add Discord bot mode for server-side voice-channel playback.
+
+## Architecture Notes
+
+The prototype uses plain HTML, CSS, and JavaScript so the first user-facing workflow is usable without dependency setup. Sound metadata and blobs are stored in IndexedDB under the `local-sound-board` database.
+
+The natural native path from here is Tauri + React + TypeScript with a Rust audio layer for device routing and global shortcut registration. If Discord bot playback becomes the primary goal, a separate service using either TypeScript with `discord.js` or Elixir Phoenix like Soundbored is a better fit.
