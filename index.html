@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sound Board</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar" aria-label="Sound library controls">
+        <div class="brand-block">
+          <h1>Sound Board</h1>
+          <p>Local clips for voice chat sessions.</p>
+        </div>
+
+        <section class="panel import-panel" aria-labelledby="import-title">
+          <div class="panel-heading">
+            <h2 id="import-title">Import</h2>
+            <span id="sound-count">0 clips</span>
+          </div>
+
+          <label class="drop-zone" id="drop-zone">
+            <input id="file-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus" multiple>
+            <span class="drop-icon" aria-hidden="true">+</span>
+            <span class="drop-title">Add sound files</span>
+            <span class="drop-copy">Drop files here or choose audio from disk.</span>
+          </label>
+        </section>
+
+        <section class="panel" aria-labelledby="routing-title">
+          <div class="panel-heading">
+            <h2 id="routing-title">Discord Route</h2>
+          </div>
+          <div class="route-steps">
+            <p>For Discord, route this app/browser output into a virtual microphone such as BlackHole, VB-CABLE, or a PipeWire/PulseAudio sink, then select that device as Discord input.</p>
+          </div>
+        </section>
+
+        <section class="panel stats-panel" aria-labelledby="stats-title">
+          <div class="panel-heading">
+            <h2 id="stats-title">Session</h2>
+          </div>
+          <dl>
+            <div>
+              <dt>Loaded</dt>
+              <dd id="loaded-stat">0</dd>
+            </div>
+            <div>
+              <dt>Playing</dt>
+              <dd id="playing-stat">0</dd>
+            </div>
+            <div>
+              <dt>Storage</dt>
+              <dd id="storage-stat">-</dd>
+            </div>
+          </dl>
+        </section>
+      </aside>
+
+      <section class="workspace" aria-label="Sound clips">
+        <header class="toolbar">
+          <div class="search-wrap">
+            <label for="search-input">Search</label>
+            <input id="search-input" type="search" autocomplete="off" placeholder="Find by name or tag">
+          </div>
+
+          <div class="toolbar-actions">
+            <select id="filter-select" aria-label="Filter clips">
+              <option value="all">All clips</option>
+              <option value="favorites">Favorites</option>
+              <option value="recent">Recently added</option>
+            </select>
+            <button id="play-random" class="secondary-btn" type="button" title="Play a random visible clip">Random</button>
+            <button id="stop-all" class="danger-btn" type="button" title="Stop all playing clips">Stop All</button>
+          </div>
+        </header>
+
+        <div class="tag-strip" id="tag-strip" aria-label="Tag filters"></div>
+
+        <section class="sound-grid" id="sound-grid" aria-live="polite"></section>
+
+        <section class="empty-state" id="empty-state">
+          <h2>No sounds yet</h2>
+          <p>Add local audio files to build your board. Clips stay in this browser on this machine.</p>
+        </section>
+      </section>
+    </main>
+
+    <template id="sound-card-template">
+      <article class="sound-card">
+        <div class="card-topline">
+          <button class="icon-btn favorite-btn" type="button" title="Toggle favorite" aria-label="Toggle favorite">☆</button>
+          <span class="shortcut-pill"></span>
+        </div>
+        <button class="play-btn" type="button">
+          <span class="play-symbol" aria-hidden="true">▶</span>
+          <span class="clip-name"></span>
+        </button>
+        <canvas class="waveform" width="320" height="58" aria-hidden="true"></canvas>
+        <div class="clip-meta">
+          <span class="duration"></span>
+          <span class="file-size"></span>
+        </div>
+        <div class="tag-row"></div>
+        <div class="card-controls">
+          <label>
+            <span>Vol</span>
+            <input class="volume-slider" type="range" min="0" max="150" step="1">
+          </label>
+          <button class="icon-btn edit-btn" type="button" title="Edit clip" aria-label="Edit clip">Edit</button>
+          <button class="icon-btn delete-btn" type="button" title="Delete clip" aria-label="Delete clip">Del</button>
+        </div>
+      </article>
+    </template>
+
+    <dialog id="edit-dialog">
+      <form method="dialog" class="dialog-card" id="edit-form">
+        <div class="dialog-heading">
+          <h2>Edit Clip</h2>
+          <button class="icon-btn" value="cancel" type="submit" aria-label="Close">×</button>
+        </div>
+        <label>
+          Name
+          <input id="edit-name" type="text" required maxlength="80">
+        </label>
+        <label>
+          Tags
+          <input id="edit-tags" type="text" placeholder="meme, intro, reaction">
+        </label>
+        <label>
+          Shortcut
+          <input id="edit-shortcut" type="text" maxlength="1" placeholder="1">
+        </label>
+        <label class="checkbox-row">
+          <input id="edit-favorite" type="checkbox">
+          Favorite
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-btn" value="cancel" type="submit">Cancel</button>
+          <button class="primary-btn" id="save-edit" value="default" type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
