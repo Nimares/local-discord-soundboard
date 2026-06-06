@@ -1,0 +1,557 @@
+"use strict";
+
+const DB_NAME = "local-sound-board";
+const DB_VERSION = 1;
+const STORE_NAME = "sounds";
+const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "webm"]);
+
+const state = {
+  sounds: [],
+  query: "",
+  filter: "all",
+  activeTag: "",
+  playing: new Map(),
+  editingId: null,
+  toastTimer: null
+};
+
+const els = {
+  fileInput: document.querySelector("#file-input"),
+  dropZone: document.querySelector("#drop-zone"),
+  soundGrid: document.querySelector("#sound-grid"),
+  emptyState: document.querySelector("#empty-state"),
+  searchInput: document.querySelector("#search-input"),
+  filterSelect: document.querySelector("#filter-select"),
+  tagStrip: document.querySelector("#tag-strip"),
+  stopAll: document.querySelector("#stop-all"),
+  playRandom: document.querySelector("#play-random"),
+  soundCount: document.querySelector("#sound-count"),
+  loadedStat: document.querySelector("#loaded-stat"),
+  playingStat: document.querySelector("#playing-stat"),
+  storageStat: document.querySelector("#storage-stat"),
+  template: document.querySelector("#sound-card-template"),
+  dialog: document.querySelector("#edit-dialog"),
+  editForm: document.querySelector("#edit-form"),
+  editName: document.querySelector("#edit-name"),
+  editTags: document.querySelector("#edit-tags"),
+  editShortcut: document.querySelector("#edit-shortcut"),
+  editFavorite: document.querySelector("#edit-favorite"),
+  toast: document.querySelector("#toast")
+};
+
+let dbPromise = null;
+
+init().catch((error) => {
+  console.error(error);
+  showToast("Could not start the sound board.");
+});
+
+async function init() {
+  state.sounds = await getAllSounds();
+  bindEvents();
+  await hydrateDurations();
+  render();
+}
+
+function bindEvents() {
+  els.fileInput.addEventListener("change", async (event) => {
+    await importFiles(Array.from(event.target.files || []));
+    event.target.value = "";
+  });
+
+  ["dragenter", "dragover"].forEach((type) => {
+    els.dropZone.addEventListener(type, (event) => {
+      event.preventDefault();
+      els.dropZone.classList.add("is-dragging");
+    });
+  });
+
+  ["dragleave", "drop"].forEach((type) => {
+    els.dropZone.addEventListener(type, (event) => {
+      event.preventDefault();
+      els.dropZone.classList.remove("is-dragging");
+    });
+  });
+
+  els.dropZone.addEventListener("drop", async (event) => {
+    await importFiles(Array.from(event.dataTransfer.files || []));
+  });
+
+  els.searchInput.addEventListener("input", (event) => {
+    state.query = event.target.value.trim().toLowerCase();
+    render();
+  });
+
+  els.filterSelect.addEventListener("change", (event) => {
+    state.filter = event.target.value;
+    render();
+  });
+
+  els.stopAll.addEventListener("click", stopAllSounds);
+  els.playRandom.addEventListener("click", playRandomVisibleSound);
+
+  els.editForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (event.submitter?.value === "cancel") {
+      els.dialog.close();
+      return;
+    }
+    await saveEdit();
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+    if (event.key === "Escape") {
+      stopAllSounds();
+      return;
+    }
+    const sound = state.sounds.find((item) => item.shortcut?.toLowerCase() === event.key.toLowerCase());
+    if (sound) {
+      event.preventDefault();
+      playSound(sound.id);
+    }
+  });
+}
+
+async function importFiles(files) {
+  const audioFiles = files.filter(isAudioFile);
+  if (!audioFiles.length) {
+    showToast("No supported audio files found.");
+    return;
+  }
+
+  const existingNames = new Set(state.sounds.map((sound) => sound.name.toLowerCase()));
+  const created = [];
+  for (const file of audioFiles) {
+    const sound = {
+      id: crypto.randomUUID(),
+      name: uniqueName(cleanFileName(file.name), existingNames),
+      fileName: file.name,
+      type: file.type || guessMimeType(file.name),
+      size: file.size,
+      blob: file,
+      tags: [],
+      favorite: false,
+      volume: 100,
+      shortcut: nextAvailableShortcut(),
+      createdAt: Date.now(),
+      duration: null,
+      waveform: []
+    };
+    sound.duration = await readDuration(file).catch(() => null);
+    sound.waveform = await buildWaveform(file).catch(() => []);
+    await putSound(sound);
+    state.sounds.unshift(sound);
+    existingNames.add(sound.name.toLowerCase());
+    created.push(sound);
+  }
+
+  showToast(`Imported ${created.length} sound${created.length === 1 ? "" : "s"}.`);
+  render();
+}
+
+function isAudioFile(file) {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  return file.type.startsWith("audio/") || AUDIO_EXTENSIONS.has(extension);
+}
+
+function cleanFileName(name) {
+  return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim() || "Untitled";
+}
+
+function uniqueName(baseName, existingNames) {
+  let name = baseName;
+  let index = 2;
+  while (existingNames.has(name.toLowerCase())) {
+    name = `${baseName} ${index}`;
+    index += 1;
+  }
+  return name;
+}
+
+function nextAvailableShortcut() {
+  const used = new Set(state.sounds.map((sound) => sound.shortcut).filter(Boolean));
+  for (const key of "1234567890qwertyuiopasdfghjklzxcvbnm") {
+    if (!used.has(key)) return key;
+  }
+  return "";
+}
+
+function guessMimeType(fileName) {
+  const extension = fileName.split(".").pop()?.toLowerCase();
+  if (extension === "mp3") return "audio/mpeg";
+  if (extension === "m4a") return "audio/mp4";
+  if (extension === "opus") return "audio/opus";
+  if (extension) return `audio/${extension}`;
+  return "application/octet-stream";
+}
+
+function getVisibleSounds() {
+  const query = state.query;
+  return state.sounds
+    .filter((sound) => {
+      if (state.filter === "favorites" && !sound.favorite) return false;
+      if (state.filter === "recent" && Date.now() - sound.createdAt > 1000 * 60 * 60 * 24 * 14) return false;
+      if (state.activeTag && !sound.tags.includes(state.activeTag)) return false;
+      if (!query) return true;
+      return sound.name.toLowerCase().includes(query) || sound.tags.some((tag) => tag.toLowerCase().includes(query));
+    })
+    .sort((a, b) => {
+      if (state.filter === "recent") return b.createdAt - a.createdAt;
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+}
+
+function render() {
+  const visibleSounds = getVisibleSounds();
+  els.soundGrid.replaceChildren(...visibleSounds.map(renderSoundCard));
+  els.emptyState.classList.toggle("is-hidden", state.sounds.length > 0);
+  els.soundGrid.hidden = state.sounds.length === 0;
+  renderTags();
+  updateStats();
+}
+
+function renderSoundCard(sound) {
+  const fragment = els.template.content.cloneNode(true);
+  const card = fragment.querySelector(".sound-card");
+  const playButton = fragment.querySelector(".play-btn");
+  const favoriteButton = fragment.querySelector(".favorite-btn");
+  const shortcut = fragment.querySelector(".shortcut-pill");
+  const name = fragment.querySelector(".clip-name");
+  const canvas = fragment.querySelector(".waveform");
+  const duration = fragment.querySelector(".duration");
+  const fileSize = fragment.querySelector(".file-size");
+  const tagRow = fragment.querySelector(".tag-row");
+  const volume = fragment.querySelector(".volume-slider");
+  const edit = fragment.querySelector(".edit-btn");
+  const del = fragment.querySelector(".delete-btn");
+
+  card.dataset.id = sound.id;
+  card.classList.toggle("is-playing", state.playing.has(sound.id));
+  favoriteButton.classList.toggle("is-favorite", sound.favorite);
+  favoriteButton.textContent = sound.favorite ? "★" : "☆";
+  shortcut.textContent = sound.shortcut ? sound.shortcut.toUpperCase() : "-";
+  name.textContent = sound.name;
+  duration.textContent = formatDuration(sound.duration);
+  fileSize.textContent = formatBytes(sound.size);
+  volume.value = String(sound.volume ?? 100);
+
+  tagRow.replaceChildren(...sound.tags.map((tag) => {
+    const chip = document.createElement("span");
+    chip.className = "tag-chip";
+    chip.textContent = tag;
+    return chip;
+  }));
+
+  drawWaveform(canvas, sound.waveform);
+
+  playButton.addEventListener("click", () => playSound(sound.id));
+  favoriteButton.addEventListener("click", () => toggleFavorite(sound.id));
+  volume.addEventListener("input", () => setVolume(sound.id, Number(volume.value)));
+  edit.addEventListener("click", () => openEdit(sound.id));
+  del.addEventListener("click", () => deleteSound(sound.id));
+
+  return fragment;
+}
+
+function renderTags() {
+  const tags = Array.from(new Set(state.sounds.flatMap((sound) => sound.tags))).sort((a, b) => a.localeCompare(b));
+  const buttons = tags.map((tag) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tag-filter";
+    button.classList.toggle("is-active", state.activeTag === tag);
+    button.textContent = tag;
+    button.addEventListener("click", () => {
+      state.activeTag = state.activeTag === tag ? "" : tag;
+      render();
+    });
+    return button;
+  });
+  els.tagStrip.replaceChildren(...buttons);
+}
+
+function updateStats() {
+  const storageBytes = state.sounds.reduce((total, sound) => total + (sound.size || 0), 0);
+  els.soundCount.textContent = `${state.sounds.length} clip${state.sounds.length === 1 ? "" : "s"}`;
+  els.loadedStat.textContent = String(state.sounds.length);
+  els.playingStat.textContent = String(state.playing.size);
+  els.storageStat.textContent = formatBytes(storageBytes);
+}
+
+function playRandomVisibleSound() {
+  const visible = getVisibleSounds();
+  if (!visible.length) {
+    showToast("No visible clips to play.");
+    return;
+  }
+  const sound = visible[Math.floor(Math.random() * visible.length)];
+  playSound(sound.id);
+}
+
+function playSound(id) {
+  const sound = state.sounds.find((item) => item.id === id);
+  if (!sound) return;
+
+  const url = URL.createObjectURL(sound.blob);
+  const audio = new Audio(url);
+  audio.volume = Math.min(1, Math.max(0, (sound.volume ?? 100) / 100));
+  audio.addEventListener("ended", () => finishPlayback(id, audio, url));
+  audio.addEventListener("error", () => {
+    finishPlayback(id, audio, url);
+    showToast(`Could not play ${sound.name}.`);
+  });
+  const active = state.playing.get(id) || [];
+  active.push({ audio, url });
+  state.playing.set(id, active);
+  audio.play().catch(() => {
+    finishPlayback(id, audio, url);
+    showToast("Playback was blocked. Click the clip again.");
+  });
+  render();
+}
+
+function finishPlayback(id, audio, url) {
+  audio.pause();
+  URL.revokeObjectURL(url);
+  const active = (state.playing.get(id) || []).filter((entry) => entry.audio !== audio);
+  if (active.length) {
+    state.playing.set(id, active);
+  } else {
+    state.playing.delete(id);
+  }
+  render();
+}
+
+function stopAllSounds() {
+  for (const entries of state.playing.values()) {
+    for (const entry of entries) {
+      entry.audio.pause();
+      entry.audio.currentTime = 0;
+      URL.revokeObjectURL(entry.url);
+    }
+  }
+  state.playing.clear();
+  render();
+}
+
+async function toggleFavorite(id) {
+  const sound = state.sounds.find((item) => item.id === id);
+  if (!sound) return;
+  sound.favorite = !sound.favorite;
+  await putSound(sound);
+  render();
+}
+
+async function setVolume(id, volume) {
+  const sound = state.sounds.find((item) => item.id === id);
+  if (!sound) return;
+  sound.volume = volume;
+  for (const entry of state.playing.get(id) || []) {
+    entry.audio.volume = Math.min(1, Math.max(0, volume / 100));
+  }
+  await putSound(sound);
+  updateStats();
+}
+
+function openEdit(id) {
+  const sound = state.sounds.find((item) => item.id === id);
+  if (!sound) return;
+  state.editingId = id;
+  els.editName.value = sound.name;
+  els.editTags.value = sound.tags.join(", ");
+  els.editShortcut.value = sound.shortcut || "";
+  els.editFavorite.checked = sound.favorite;
+  els.dialog.showModal();
+}
+
+async function saveEdit() {
+  const sound = state.sounds.find((item) => item.id === state.editingId);
+  if (!sound) return;
+  const shortcut = els.editShortcut.value.trim().slice(0, 1).toLowerCase();
+  const shortcutOwner = shortcut && state.sounds.find((item) => item.id !== sound.id && item.shortcut === shortcut);
+  if (shortcutOwner) {
+    showToast(`Shortcut already used by ${shortcutOwner.name}.`);
+    return;
+  }
+  sound.name = els.editName.value.trim() || sound.name;
+  sound.tags = els.editTags.value
+    .split(",")
+    .map((tag) => tag.trim().toLowerCase())
+    .filter(Boolean)
+    .filter((tag, index, tags) => tags.indexOf(tag) === index);
+  sound.shortcut = shortcut;
+  sound.favorite = els.editFavorite.checked;
+  await putSound(sound);
+  els.dialog.close();
+  render();
+}
+
+async function deleteSound(id) {
+  const sound = state.sounds.find((item) => item.id === id);
+  if (!sound) return;
+  const confirmed = window.confirm(`Delete "${sound.name}" from this board?`);
+  if (!confirmed) return;
+  stopSound(id);
+  await removeSound(id);
+  state.sounds = state.sounds.filter((item) => item.id !== id);
+  showToast(`Deleted ${sound.name}.`);
+  render();
+}
+
+function stopSound(id) {
+  for (const entry of state.playing.get(id) || []) {
+    entry.audio.pause();
+    URL.revokeObjectURL(entry.url);
+  }
+  state.playing.delete(id);
+}
+
+async function hydrateDurations() {
+  let changed = false;
+  for (const sound of state.sounds) {
+    if (!sound.duration) {
+      sound.duration = await readDuration(sound.blob).catch(() => null);
+      changed = true;
+    }
+    if (!sound.waveform?.length) {
+      sound.waveform = await buildWaveform(sound.blob).catch(() => []);
+      changed = true;
+    }
+    if (changed) await putSound(sound);
+  }
+}
+
+function readDuration(blob) {
+  return new Promise((resolve, reject) => {
+    const audio = document.createElement("audio");
+    const url = URL.createObjectURL(blob);
+    audio.preload = "metadata";
+    audio.addEventListener("loadedmetadata", () => {
+      const duration = Number.isFinite(audio.duration) ? audio.duration : null;
+      URL.revokeObjectURL(url);
+      resolve(duration);
+    });
+    audio.addEventListener("error", () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("metadata unavailable"));
+    });
+    audio.src = url;
+  });
+}
+
+async function buildWaveform(blob) {
+  const arrayBuffer = await blob.arrayBuffer();
+  const audioContext = new AudioContext();
+  const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+  const channel = audioBuffer.getChannelData(0);
+  const buckets = 48;
+  const bucketSize = Math.max(1, Math.floor(channel.length / buckets));
+  const values = [];
+  for (let index = 0; index < buckets; index += 1) {
+    let sum = 0;
+    const start = index * bucketSize;
+    const end = Math.min(channel.length, start + bucketSize);
+    for (let sample = start; sample < end; sample += 1) {
+      sum += Math.abs(channel[sample]);
+    }
+    values.push(Math.min(1, sum / (end - start || 1) * 2.8));
+  }
+  await audioContext.close();
+  return values;
+}
+
+function drawWaveform(canvas, values) {
+  const ctx = canvas.getContext("2d");
+  const width = canvas.width;
+  const height = canvas.height;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#111419";
+  ctx.fillRect(0, 0, width, height);
+  const bars = values?.length ? values : Array.from({ length: 48 }, (_, index) => 0.12 + (index % 5) * 0.06);
+  const gap = 2;
+  const barWidth = Math.max(2, (width - gap * (bars.length - 1)) / bars.length);
+  bars.forEach((value, index) => {
+    const barHeight = Math.max(4, value * (height - 12));
+    const x = index * (barWidth + gap);
+    const y = (height - barHeight) / 2;
+    ctx.fillStyle = value > 0.6 ? "#3ddc97" : "#38bdf8";
+    ctx.fillRect(x, y, barWidth, barHeight);
+  });
+}
+
+function formatDuration(duration) {
+  if (!duration) return "--:--";
+  const minutes = Math.floor(duration / 60);
+  const seconds = Math.floor(duration % 60).toString().padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value.toFixed(value >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+}
+
+function showToast(message) {
+  window.clearTimeout(state.toastTimer);
+  els.toast.textContent = message;
+  els.toast.classList.add("is-visible");
+  state.toastTimer = window.setTimeout(() => {
+    els.toast.classList.remove("is-visible");
+  }, 2600);
+}
+
+function openDb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.addEventListener("upgradeneeded", () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        const store = db.createObjectStore(STORE_NAME, { keyPath: "id" });
+        store.createIndex("createdAt", "createdAt");
+      }
+    });
+    request.addEventListener("success", () => resolve(request.result));
+    request.addEventListener("error", () => reject(request.error));
+  });
+  return dbPromise;
+}
+
+async function getAllSounds() {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readonly");
+    const request = transaction.objectStore(STORE_NAME).getAll();
+    request.addEventListener("success", () => resolve(request.result.sort((a, b) => b.createdAt - a.createdAt)));
+    request.addEventListener("error", () => reject(request.error));
+  });
+}
+
+async function putSound(sound) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    transaction.objectStore(STORE_NAME).put(sound);
+    transaction.addEventListener("complete", resolve);
+    transaction.addEventListener("error", () => reject(transaction.error));
+  });
+}
+
+async function removeSound(id) {
+  const db = await openDb();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_NAME, "readwrite");
+    transaction.objectStore(STORE_NAME).delete(id);
+    transaction.addEventListener("complete", resolve);
+    transaction.addEventListener("error", () => reject(transaction.error));
+  });
+}
