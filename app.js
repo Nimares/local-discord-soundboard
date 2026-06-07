@@ -9,6 +9,7 @@ const state = {
   sounds: [],
   query: "",
   filter: "all",
+  boardView: "all",
   activeTag: "",
   playing: new Map(),
   editingId: null,
@@ -21,6 +22,7 @@ const els = {
   soundGrid: document.querySelector("#sound-grid"),
   emptyState: document.querySelector("#empty-state"),
   searchInput: document.querySelector("#search-input"),
+  boardViewSelect: document.querySelector("#board-view-select"),
   filterSelect: document.querySelector("#filter-select"),
   tagStrip: document.querySelector("#tag-strip"),
   stopAll: document.querySelector("#stop-all"),
@@ -79,6 +81,11 @@ function bindEvents() {
 
   els.searchInput.addEventListener("input", (event) => {
     state.query = event.target.value.trim().toLowerCase();
+    render();
+  });
+
+  els.boardViewSelect.addEventListener("change", (event) => {
+    state.boardView = event.target.value;
     render();
   });
 
@@ -205,7 +212,12 @@ function getVisibleSounds() {
 
 function render() {
   const visibleSounds = getVisibleSounds();
-  els.soundGrid.replaceChildren(...visibleSounds.map(renderSoundCard));
+  els.soundGrid.classList.toggle("is-grouped", state.boardView === "groups");
+  if (state.boardView === "groups") {
+    els.soundGrid.replaceChildren(...renderGroupedSounds(visibleSounds));
+  } else {
+    els.soundGrid.replaceChildren(...visibleSounds.map(renderSoundCard));
+  }
   els.emptyState.classList.toggle("is-hidden", state.sounds.length > 0);
   els.soundGrid.hidden = state.sounds.length === 0;
   renderTags();
@@ -253,6 +265,40 @@ function renderSoundCard(sound) {
   del.addEventListener("click", () => deleteSound(sound.id));
 
   return fragment;
+}
+
+function renderGroupedSounds(sounds) {
+  const groups = new Map();
+  for (const sound of sounds) {
+    const tags = sound.tags.length ? sound.tags : ["Untagged"];
+    for (const tag of tags) {
+      if (!groups.has(tag)) groups.set(tag, []);
+      groups.get(tag).push(sound);
+    }
+  }
+
+  return Array.from(groups.entries())
+    .sort(([a], [b]) => {
+      if (a === "Untagged") return 1;
+      if (b === "Untagged") return -1;
+      return a.localeCompare(b);
+    })
+    .map(([tag, groupedSounds]) => {
+      const section = document.createElement("section");
+      section.className = "sound-group";
+      const heading = document.createElement("div");
+      heading.className = "sound-group-heading";
+      const title = document.createElement("h2");
+      title.textContent = tag;
+      const count = document.createElement("span");
+      count.textContent = `${groupedSounds.length} clip${groupedSounds.length === 1 ? "" : "s"}`;
+      const grid = document.createElement("div");
+      grid.className = "group-grid";
+      grid.replaceChildren(...groupedSounds.map(renderSoundCard));
+      heading.replaceChildren(title, count);
+      section.replaceChildren(heading, grid);
+      return section;
+    });
 }
 
 function renderTags() {

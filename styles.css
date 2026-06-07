@@ -311,6 +311,43 @@ button {
   gap: 14px;
 }
 
+.sound-grid.is-grouped {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.sound-group {
+  display: grid;
+  gap: 12px;
+}
+
+.sound-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sound-group-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.sound-group-heading span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.group-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
 .sound-card {
   display: grid;
   min-width: 0;
@@ -560,6 +597,10 @@ dialog::backdrop {
   }
 
   .sound-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .group-grid {
     grid-template-columns: 1fr;
   }
 }
