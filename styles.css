@@ -232,7 +232,8 @@ button {
 
 .search-wrap input:focus,
 .toolbar-actions select:focus,
-.dialog-card input:focus {
+.dialog-card input:focus,
+.chip-editor:focus-within {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
 }
@@ -525,6 +526,70 @@ dialog::backdrop {
 .dialog-card input {
   min-height: 42px;
   padding: 0 12px;
+}
+
+.chip-editor {
+  display: flex;
+  width: 100%;
+  min-height: 42px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.chip-list {
+  display: contents;
+}
+
+.chip-editor input {
+  width: min(180px, 100%);
+  min-width: 110px;
+  min-height: 28px;
+  flex: 1;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.chip-editor input:focus {
+  box-shadow: none;
+}
+
+.editable-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 5px 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.editable-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editable-chip button {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #3a414c;
+  color: var(--text);
+  line-height: 1;
 }
 
 .checkbox-row {

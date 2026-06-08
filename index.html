@@ -130,7 +130,10 @@
         </label>
         <label>
           Tags
-          <input id="edit-tags" type="text" placeholder="meme, intro, reaction">
+          <span class="chip-editor" id="edit-tag-editor">
+            <span class="chip-list" id="edit-tag-list"></span>
+            <input id="edit-tag-input" type="text" list="tag-suggestions" placeholder="Add tag">
+          </span>
         </label>
         <label>
           Shortcut
@@ -146,6 +149,8 @@
         </div>
       </form>
     </dialog>
+
+    <datalist id="tag-suggestions"></datalist>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

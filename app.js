@@ -13,6 +13,7 @@ const state = {
   activeTag: "",
   playing: new Map(),
   editingId: null,
+  editingTags: [],
   toastTimer: null
 };
 
@@ -35,9 +36,11 @@ const els = {
   dialog: document.querySelector("#edit-dialog"),
   editForm: document.querySelector("#edit-form"),
   editName: document.querySelector("#edit-name"),
-  editTags: document.querySelector("#edit-tags"),
+  editTagList: document.querySelector("#edit-tag-list"),
+  editTagInput: document.querySelector("#edit-tag-input"),
   editShortcut: document.querySelector("#edit-shortcut"),
   editFavorite: document.querySelector("#edit-favorite"),
+  tagSuggestions: document.querySelector("#tag-suggestions"),
   toast: document.querySelector("#toast")
 };
 
@@ -104,6 +107,15 @@ function bindEvents() {
       return;
     }
     await saveEdit();
+  });
+
+  bindTagEditor({
+    input: els.editTagInput,
+    getTags: () => state.editingTags,
+    setTags: (tags) => {
+      state.editingTags = tags;
+      renderChipEditor(els.editTagList, state.editingTags);
+    }
   });
 
   document.addEventListener("keydown", (event) => {
@@ -221,6 +233,7 @@ function render() {
   els.emptyState.classList.toggle("is-hidden", state.sounds.length > 0);
   els.soundGrid.hidden = state.sounds.length === 0;
   renderTags();
+  renderTagSuggestions();
   updateStats();
 }
 
@@ -318,6 +331,17 @@ function renderTags() {
   els.tagStrip.replaceChildren(...buttons);
 }
 
+function renderTagSuggestions() {
+  const options = Array.from(new Set(state.sounds.flatMap((sound) => sound.tags)))
+    .sort((a, b) => a.localeCompare(b))
+    .map((tag) => {
+      const option = document.createElement("option");
+      option.value = tag;
+      return option;
+    });
+  els.tagSuggestions.replaceChildren(...options);
+}
+
 function updateStats() {
   const storageBytes = state.sounds.reduce((total, sound) => total + (sound.size || 0), 0);
   els.soundCount.textContent = `${state.sounds.length} clip${state.sounds.length === 1 ? "" : "s"}`;
@@ -405,8 +429,10 @@ function openEdit(id) {
   const sound = state.sounds.find((item) => item.id === id);
   if (!sound) return;
   state.editingId = id;
+  state.editingTags = [...sound.tags];
   els.editName.value = sound.name;
-  els.editTags.value = sound.tags.join(", ");
+  els.editTagInput.value = "";
+  renderChipEditor(els.editTagList, state.editingTags);
   els.editShortcut.value = sound.shortcut || "";
   els.editFavorite.checked = sound.favorite;
   els.dialog.showModal();
@@ -422,16 +448,61 @@ async function saveEdit() {
     return;
   }
   sound.name = els.editName.value.trim() || sound.name;
-  sound.tags = els.editTags.value
-    .split(",")
-    .map((tag) => tag.trim().toLowerCase())
-    .filter(Boolean)
-    .filter((tag, index, tags) => tags.indexOf(tag) === index);
+  sound.tags = addPendingTag(els.editTagInput, state.editingTags);
   sound.shortcut = shortcut;
   sound.favorite = els.editFavorite.checked;
   await putSound(sound);
   els.dialog.close();
   render();
+}
+
+function bindTagEditor({ input, getTags, setTags }) {
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === ",") {
+      event.preventDefault();
+      setTags(addPendingTag(input, getTags()));
+    }
+    if (event.key === "Backspace" && !input.value && getTags().length) {
+      setTags(getTags().slice(0, -1));
+    }
+  });
+  input.addEventListener("blur", () => {
+    setTags(addPendingTag(input, getTags()));
+  });
+}
+
+function addPendingTag(input, tags) {
+  const nextTags = normalizeTags([...tags, input.value]);
+  input.value = "";
+  return nextTags;
+}
+
+function normalizeTags(tags) {
+  return tags
+    .flatMap((tag) => String(tag).split(","))
+    .map((tag) => tag.trim().toLowerCase())
+    .filter(Boolean)
+    .filter((tag, index, allTags) => allTags.indexOf(tag) === index);
+}
+
+function renderChipEditor(container, tags) {
+  const chips = tags.map((tag) => {
+    const chip = document.createElement("span");
+    chip.className = "editable-chip";
+    const label = document.createElement("span");
+    label.textContent = tag;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `Remove ${tag}`);
+    remove.addEventListener("click", () => {
+      state.editingTags = state.editingTags.filter((item) => item !== tag);
+      renderChipEditor(els.editTagList, state.editingTags);
+    });
+    chip.replaceChildren(label, remove);
+    return chip;
+  });
+  container.replaceChildren(...chips);
 }
 
 async function deleteSound(id) {
