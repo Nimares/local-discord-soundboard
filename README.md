@@ -11,6 +11,7 @@ The current implementation is a dependency-free browser app. It focuses on the f
 - Per-clip playback, volume, favorite state, chip-based tags, and shortcut key
 - Search, tag filtering, favorites filter, recent filter, random visible clip, and stop all
 - View all clips in one grid or group clips by tag, with untagged clips kept visible
+- Persistent light and dark display modes
 - Waveform preview generated locally in the browser
 - No account, server, or cloud storage
 
