@@ -3,6 +3,7 @@
 const DB_NAME = "local-sound-board";
 const DB_VERSION = 1;
 const STORE_NAME = "sounds";
+const THEME_STORAGE_KEY = "sound-board-theme";
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "webm"]);
 
 const state = {
@@ -22,6 +23,8 @@ const state = {
 const els = {
   fileInput: document.querySelector("#file-input"),
   dropZone: document.querySelector("#drop-zone"),
+  themeToggle: document.querySelector("#theme-toggle"),
+  themeLabel: document.querySelector("#theme-label"),
   soundGrid: document.querySelector("#sound-grid"),
   emptyState: document.querySelector("#empty-state"),
   searchInput: document.querySelector("#search-input"),
@@ -66,6 +69,11 @@ async function init() {
 }
 
 function bindEvents() {
+  syncThemeToggle();
+  els.themeToggle.addEventListener("change", () => {
+    setTheme(els.themeToggle.checked ? "light" : "dark");
+  });
+
   els.fileInput.addEventListener("change", async (event) => {
     await importFiles(Array.from(event.target.files || []));
     event.target.value = "";
@@ -155,6 +163,18 @@ function bindEvents() {
       playSound(sound.id);
     }
   });
+}
+
+function syncThemeToggle() {
+  const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  els.themeToggle.checked = theme === "light";
+  els.themeLabel.textContent = theme === "light" ? "Light" : "Dark";
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem(THEME_STORAGE_KEY, theme);
+  syncThemeToggle();
 }
 
 async function importFiles(files) {

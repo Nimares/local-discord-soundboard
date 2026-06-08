@@ -4,14 +4,30 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sound Board</title>
+    <script>
+      (() => {
+        const storedTheme = localStorage.getItem("sound-board-theme");
+        const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+        document.documentElement.dataset.theme = storedTheme || (prefersLight ? "light" : "dark");
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
     <main class="app-shell">
       <aside class="sidebar" aria-label="Sound library controls">
-        <div class="brand-block">
-          <h1>Sound Board</h1>
-          <p>Local clips for voice chat sessions.</p>
+        <div class="brand-row">
+          <div class="brand-block">
+            <h1>Sound Board</h1>
+            <p>Local clips for voice chat sessions.</p>
+          </div>
+          <label class="theme-switch" title="Toggle light or dark mode">
+            <input id="theme-toggle" type="checkbox" role="switch" aria-label="Use light mode">
+            <span class="theme-track" aria-hidden="true">
+              <span class="theme-thumb"></span>
+            </span>
+            <span class="theme-label" id="theme-label">Dark</span>
+          </label>
         </div>
 
         <section class="panel import-panel" aria-labelledby="import-title">
