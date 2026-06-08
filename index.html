@@ -150,6 +150,27 @@
       </form>
     </dialog>
 
+    <dialog id="organize-import-dialog">
+      <form method="dialog" class="dialog-card" id="organize-import-form">
+        <div class="dialog-heading">
+          <h2>Organize Imported Sounds</h2>
+          <button class="icon-btn" value="cancel" type="submit" aria-label="Close">×</button>
+        </div>
+        <p class="dialog-copy" id="organize-import-count">0 sounds imported.</p>
+        <label>
+          Tags for all imported sounds
+          <span class="chip-editor" id="import-tag-editor">
+            <span class="chip-list" id="import-tag-list"></span>
+            <input id="import-tag-input" type="text" list="tag-suggestions" placeholder="Add tag">
+          </span>
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-btn" value="cancel" type="submit">Skip</button>
+          <button class="primary-btn" value="default" type="submit">Apply Tags</button>
+        </div>
+      </form>
+    </dialog>
+
     <datalist id="tag-suggestions"></datalist>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

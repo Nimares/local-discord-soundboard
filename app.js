@@ -14,6 +14,8 @@ const state = {
   playing: new Map(),
   editingId: null,
   editingTags: [],
+  importBatchIds: [],
+  importTags: [],
   toastTimer: null
 };
 
@@ -40,6 +42,11 @@ const els = {
   editTagInput: document.querySelector("#edit-tag-input"),
   editShortcut: document.querySelector("#edit-shortcut"),
   editFavorite: document.querySelector("#edit-favorite"),
+  importDialog: document.querySelector("#organize-import-dialog"),
+  importForm: document.querySelector("#organize-import-form"),
+  importCount: document.querySelector("#organize-import-count"),
+  importTagList: document.querySelector("#import-tag-list"),
+  importTagInput: document.querySelector("#import-tag-input"),
   tagSuggestions: document.querySelector("#tag-suggestions"),
   toast: document.querySelector("#toast")
 };
@@ -118,6 +125,24 @@ function bindEvents() {
     }
   });
 
+  els.importForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (event.submitter?.value === "cancel") {
+      closeImportOrganizer();
+      return;
+    }
+    await applyImportTags();
+  });
+
+  bindTagEditor({
+    input: els.importTagInput,
+    getTags: () => state.importTags,
+    setTags: (tags) => {
+      state.importTags = tags;
+      renderChipEditor(els.importTagList, state.importTags);
+    }
+  });
+
   document.addEventListener("keydown", (event) => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
     if (event.key === "Escape") {
@@ -167,6 +192,7 @@ async function importFiles(files) {
 
   showToast(`Imported ${created.length} sound${created.length === 1 ? "" : "s"}.`);
   render();
+  openImportOrganizer(created);
 }
 
 function isAudioFile(file) {
@@ -456,6 +482,36 @@ async function saveEdit() {
   render();
 }
 
+function openImportOrganizer(sounds) {
+  state.importBatchIds = sounds.map((sound) => sound.id);
+  state.importTags = [];
+  els.importTagInput.value = "";
+  els.importCount.textContent = `${sounds.length} sound${sounds.length === 1 ? "" : "s"} imported.`;
+  renderChipEditor(els.importTagList, state.importTags);
+  els.importDialog.showModal();
+}
+
+function closeImportOrganizer() {
+  state.importBatchIds = [];
+  state.importTags = [];
+  els.importTagInput.value = "";
+  els.importDialog.close();
+}
+
+async function applyImportTags() {
+  const tags = addPendingTag(els.importTagInput, state.importTags);
+  for (const id of state.importBatchIds) {
+    const sound = state.sounds.find((item) => item.id === id);
+    if (!sound) continue;
+    sound.tags = normalizeTags([...sound.tags, ...tags]);
+    await putSound(sound);
+  }
+  const appliedCount = state.importBatchIds.length;
+  closeImportOrganizer();
+  render();
+  showToast(tags.length ? `Tagged ${appliedCount} imported sound${appliedCount === 1 ? "" : "s"}.` : "Imported sounds left untagged.");
+}
+
 function bindTagEditor({ input, getTags, setTags }) {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === ",") {
@@ -496,8 +552,13 @@ function renderChipEditor(container, tags) {
     remove.textContent = "×";
     remove.setAttribute("aria-label", `Remove ${tag}`);
     remove.addEventListener("click", () => {
-      state.editingTags = state.editingTags.filter((item) => item !== tag);
-      renderChipEditor(els.editTagList, state.editingTags);
+      if (container === els.editTagList) {
+        state.editingTags = state.editingTags.filter((item) => item !== tag);
+        renderChipEditor(els.editTagList, state.editingTags);
+      } else {
+        state.importTags = state.importTags.filter((item) => item !== tag);
+        renderChipEditor(els.importTagList, state.importTags);
+      }
     });
     chip.replaceChildren(label, remove);
     return chip;
