@@ -4,6 +4,7 @@ const DB_NAME = "local-sound-board";
 const DB_VERSION = 1;
 const STORE_NAME = "sounds";
 const THEME_STORAGE_KEY = "sound-board-theme";
+const BACKUP_FORMAT_VERSION = 1;
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "webm"]);
 
 const state = {
@@ -23,6 +24,9 @@ const state = {
 const els = {
   fileInput: document.querySelector("#file-input"),
   dropZone: document.querySelector("#drop-zone"),
+  exportLibrary: document.querySelector("#export-library"),
+  importLibrary: document.querySelector("#import-library"),
+  libraryInput: document.querySelector("#library-input"),
   themeToggle: document.querySelector("#theme-toggle"),
   themeLabel: document.querySelector("#theme-label"),
   soundGrid: document.querySelector("#sound-grid"),
@@ -78,6 +82,8 @@ function bindEvents() {
     await importFiles(Array.from(event.target.files || []));
     event.target.value = "";
   });
+
+  els.exportLibrary.addEventListener("click", exportLibrary);
 
   ["dragenter", "dragover"].forEach((type) => {
     els.dropZone.addEventListener(type, (event) => {
@@ -175,6 +181,71 @@ function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
   localStorage.setItem(THEME_STORAGE_KEY, theme);
   syncThemeToggle();
+}
+
+async function exportLibrary() {
+  if (!state.sounds.length) {
+    showToast("No sounds to export.");
+    return;
+  }
+
+  els.exportLibrary.disabled = true;
+  try {
+    const sounds = await Promise.all(state.sounds.map(serializeSoundForBackup));
+    const backup = {
+      app: "sound-board",
+      version: BACKUP_FORMAT_VERSION,
+      exportedAt: new Date().toISOString(),
+      sounds
+    };
+    downloadBackup(backup);
+    showToast(`Exported ${sounds.length} sound${sounds.length === 1 ? "" : "s"}.`);
+  } catch (error) {
+    console.error(error);
+    showToast("Could not export library.");
+  } finally {
+    els.exportLibrary.disabled = false;
+  }
+}
+
+async function serializeSoundForBackup(sound) {
+  return {
+    id: sound.id,
+    name: sound.name,
+    fileName: sound.fileName,
+    type: sound.type,
+    size: sound.size,
+    tags: sound.tags,
+    favorite: sound.favorite,
+    volume: sound.volume,
+    shortcut: sound.shortcut,
+    createdAt: sound.createdAt,
+    duration: sound.duration,
+    waveform: sound.waveform,
+    audioData: await blobToDataUrl(sound.blob)
+  };
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(reader.result));
+    reader.addEventListener("error", () => reject(reader.error));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function downloadBackup(backup) {
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const date = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `sound-board-library-${date}.json`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 async function importFiles(files) {
