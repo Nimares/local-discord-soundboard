@@ -251,6 +251,30 @@ button {
   line-height: 1.35;
 }
 
+.library-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.library-actions .secondary-btn {
+  width: 100%;
+}
+
+.library-actions input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+.library-copy {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .route-steps p {
   margin: 0;
   color: var(--muted);
