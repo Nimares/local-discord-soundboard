@@ -12,6 +12,7 @@ The current implementation is a dependency-free browser app. It focuses on the f
 - Search, tag filtering, favorites filter, recent filter, random visible clip, and stop all
 - View all clips in one grid or group clips by tag, with untagged clips kept visible
 - Persistent light and dark display modes
+- Export and import full library backups with embedded audio files
 - Waveform preview generated locally in the browser
 - No account, server, or cloud storage
 
@@ -25,6 +26,10 @@ python3 -m http.server 4173 --bind 127.0.0.1
 
 Then open `http://127.0.0.1:4173/` in a modern Chromium-based browser.
 
+## Library Backups
+
+Use the Library panel to export a JSON backup containing sound metadata and embedded audio data. Importing a backup merges sounds into the current browser library, preserving tags, favorites, volume, and shortcuts when possible while avoiding duplicate names and shortcut conflicts.
+
 For Discord use, route the browser or future desktop app output into a virtual microphone device, then select that device as Discord's input:
 
 - macOS: BlackHole
@@ -37,8 +42,7 @@ For Discord use, route the browser or future desktop app output into a virtual m
 2. Add global hotkeys that work while Discord is focused.
 3. Add output-device selection and routing controls.
 4. Add clip trimming, normalization, and fade in/out.
-5. Add import/export of soundboard libraries.
-6. Optional: add Discord bot mode for server-side voice-channel playback.
+5. Optional: add Discord bot mode for server-side voice-channel playback.
 
 ## Architecture Notes
 
