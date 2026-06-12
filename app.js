@@ -5,6 +5,7 @@ const DB_VERSION = 1;
 const STORE_NAME = "sounds";
 const THEME_STORAGE_KEY = "sound-board-theme";
 const BACKUP_FORMAT_VERSION = 1;
+const SHORTCUT_KEYS = "1234567890qwertyuiopasdfghjklzxcvbnm";
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "webm"]);
 
 const state = {
@@ -84,6 +85,11 @@ function bindEvents() {
   });
 
   els.exportLibrary.addEventListener("click", exportLibrary);
+  els.importLibrary.addEventListener("click", () => els.libraryInput.click());
+  els.libraryInput.addEventListener("change", async (event) => {
+    await importLibraryBackup(event.target.files?.[0]);
+    event.target.value = "";
+  });
 
   ["dragenter", "dragover"].forEach((type) => {
     els.dropZone.addEventListener(type, (event) => {
@@ -248,6 +254,142 @@ function downloadBackup(backup) {
   URL.revokeObjectURL(url);
 }
 
+async function importLibraryBackup(file) {
+  if (!file) return;
+
+  els.importLibrary.disabled = true;
+  try {
+    const backup = JSON.parse(await file.text());
+    const entries = getBackupEntries(backup);
+    const existingIds = new Set(state.sounds.map((sound) => sound.id));
+    const existingNames = new Set(state.sounds.map((sound) => sound.name.toLowerCase()));
+    const usedShortcuts = new Set(state.sounds.map((sound) => sound.shortcut).filter(Boolean));
+    const restored = [];
+    let skipped = 0;
+
+    for (const entry of entries) {
+      const sound = await restoreSoundFromBackup(entry, { existingIds, existingNames, usedShortcuts }).catch((error) => {
+        console.warn("Skipped backup sound", error);
+        skipped += 1;
+        return null;
+      });
+      if (!sound) continue;
+      await putSound(sound);
+      restored.push(sound);
+    }
+
+    if (!restored.length) {
+      showToast("No valid sounds found in backup.");
+      return;
+    }
+
+    state.sounds = [...restored, ...state.sounds].sort((a, b) => b.createdAt - a.createdAt);
+    render();
+    showToast(importSummary(restored.length, skipped));
+  } catch (error) {
+    console.error(error);
+    showToast("Could not import library backup.");
+  } finally {
+    els.importLibrary.disabled = false;
+  }
+}
+
+function getBackupEntries(backup) {
+  if (!backup || typeof backup !== "object" || !Array.isArray(backup.sounds)) {
+    throw new Error("Invalid backup format");
+  }
+  return backup.sounds;
+}
+
+async function restoreSoundFromBackup(entry, { existingIds, existingNames, usedShortcuts }) {
+  if (!entry || typeof entry !== "object") {
+    throw new Error("Invalid sound entry");
+  }
+
+  const blob = await dataUrlToBlob(entry.audioData);
+  const rawFileName = typeof entry.fileName === "string" && entry.fileName.trim() ? entry.fileName.trim() : "Imported sound";
+  const baseName = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : cleanFileName(rawFileName);
+  const name = uniqueName(baseName, existingNames);
+  const id = uniqueBackupId(entry.id, existingIds);
+  const type = typeof entry.type === "string" && entry.type ? entry.type : blob.type || guessMimeType(rawFileName);
+  const sound = {
+    id,
+    name,
+    fileName: rawFileName,
+    type,
+    size: blob.size || safeNumber(entry.size, 0),
+    blob,
+    tags: normalizeTags(Array.isArray(entry.tags) ? entry.tags : []),
+    favorite: Boolean(entry.favorite),
+    volume: clampNumber(entry.volume, 0, 100, 100),
+    shortcut: restoreShortcut(entry.shortcut, usedShortcuts),
+    createdAt: safePositiveNumber(entry.createdAt, Date.now()),
+    duration: safePositiveNumber(entry.duration, null),
+    waveform: normalizeWaveform(entry.waveform)
+  };
+
+  existingNames.add(name.toLowerCase());
+  return sound;
+}
+
+function uniqueBackupId(id, existingIds) {
+  const candidate = typeof id === "string" && id.trim() ? id.trim() : "";
+  const nextId = candidate && !existingIds.has(candidate) ? candidate : crypto.randomUUID();
+  existingIds.add(nextId);
+  return nextId;
+}
+
+async function dataUrlToBlob(dataUrl) {
+  if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) {
+    throw new Error("Missing audio data");
+  }
+  const response = await fetch(dataUrl);
+  if (!response.ok) throw new Error("Could not read audio data");
+  return response.blob();
+}
+
+function restoreShortcut(shortcut, usedShortcuts) {
+  const candidate = typeof shortcut === "string" ? shortcut.trim().slice(0, 1).toLowerCase() : "";
+  if (candidate && !usedShortcuts.has(candidate)) {
+    usedShortcuts.add(candidate);
+    return candidate;
+  }
+  for (const key of SHORTCUT_KEYS) {
+    if (!usedShortcuts.has(key)) {
+      usedShortcuts.add(key);
+      return key;
+    }
+  }
+  return "";
+}
+
+function safeNumber(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function safePositiveNumber(value, fallback) {
+  const number = safeNumber(value, fallback);
+  return number > 0 ? number : fallback;
+}
+
+function clampNumber(value, min, max, fallback) {
+  const number = safeNumber(value, fallback);
+  return Math.min(max, Math.max(min, number));
+}
+
+function normalizeWaveform(waveform) {
+  if (!Array.isArray(waveform)) return [];
+  return waveform
+    .map((value) => clampNumber(value, 0, 1, 0))
+    .filter((value) => Number.isFinite(value));
+}
+
+function importSummary(importedCount, skippedCount) {
+  const imported = `Imported ${importedCount} sound${importedCount === 1 ? "" : "s"}`;
+  return skippedCount ? `${imported}, skipped ${skippedCount}.` : `${imported}.`;
+}
+
 async function importFiles(files) {
   const audioFiles = files.filter(isAudioFile);
   if (!audioFiles.length) {
@@ -307,7 +449,7 @@ function uniqueName(baseName, existingNames) {
 
 function nextAvailableShortcut() {
   const used = new Set(state.sounds.map((sound) => sound.shortcut).filter(Boolean));
-  for (const key of "1234567890qwertyuiopasdfghjklzxcvbnm") {
+  for (const key of SHORTCUT_KEYS) {
     if (!used.has(key)) return key;
   }
   return "";
