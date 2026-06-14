@@ -11,6 +11,7 @@ The current implementation is a dependency-free browser app. It focuses on the f
 - Per-clip playback, volume, favorite state, chip-based tags, and shortcut key
 - Search, tag filtering, favorites filter, recent filter, random visible clip, and stop all
 - View all clips in one grid or group clips by tag, with untagged clips kept visible
+- Bulk selection for visible clips, favorites, tags, and deletion
 - Persistent light and dark display modes
 - Export and import full library backups with embedded audio files
 - Waveform preview generated locally in the browser
