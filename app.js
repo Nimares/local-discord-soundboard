@@ -15,10 +15,12 @@ const state = {
   boardView: "all",
   activeTag: "",
   playing: new Map(),
+  selectedIds: new Set(),
   editingId: null,
   editingTags: [],
   importBatchIds: [],
   importTags: [],
+  bulkTags: [],
   toastTimer: null
 };
 
@@ -36,6 +38,14 @@ const els = {
   boardViewSelect: document.querySelector("#board-view-select"),
   filterSelect: document.querySelector("#filter-select"),
   tagStrip: document.querySelector("#tag-strip"),
+  bulkBar: document.querySelector("#bulk-bar"),
+  selectionCount: document.querySelector("#selection-count"),
+  selectVisible: document.querySelector("#select-visible"),
+  clearSelection: document.querySelector("#clear-selection"),
+  favoriteSelected: document.querySelector("#favorite-selected"),
+  unfavoriteSelected: document.querySelector("#unfavorite-selected"),
+  tagSelected: document.querySelector("#tag-selected"),
+  deleteSelected: document.querySelector("#delete-selected"),
   stopAll: document.querySelector("#stop-all"),
   playRandom: document.querySelector("#play-random"),
   soundCount: document.querySelector("#sound-count"),
@@ -55,6 +65,11 @@ const els = {
   importCount: document.querySelector("#organize-import-count"),
   importTagList: document.querySelector("#import-tag-list"),
   importTagInput: document.querySelector("#import-tag-input"),
+  bulkTagDialog: document.querySelector("#bulk-tag-dialog"),
+  bulkTagForm: document.querySelector("#bulk-tag-form"),
+  bulkTagCount: document.querySelector("#bulk-tag-count"),
+  bulkTagList: document.querySelector("#bulk-tag-list"),
+  bulkTagInput: document.querySelector("#bulk-tag-input"),
   tagSuggestions: document.querySelector("#tag-suggestions"),
   toast: document.querySelector("#toast")
 };
@@ -124,6 +139,12 @@ function bindEvents() {
     render();
   });
 
+  els.selectVisible.addEventListener("click", selectVisibleSounds);
+  els.clearSelection.addEventListener("click", clearSelectedSounds);
+  els.favoriteSelected.addEventListener("click", () => setSelectedFavorite(true));
+  els.unfavoriteSelected.addEventListener("click", () => setSelectedFavorite(false));
+  els.tagSelected.addEventListener("click", openBulkTagDialog);
+  els.deleteSelected.addEventListener("click", deleteSelectedSounds);
   els.stopAll.addEventListener("click", stopAllSounds);
   els.playRandom.addEventListener("click", playRandomVisibleSound);
 
@@ -160,6 +181,24 @@ function bindEvents() {
     setTags: (tags) => {
       state.importTags = tags;
       renderChipEditor(els.importTagList, state.importTags);
+    }
+  });
+
+  els.bulkTagForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (event.submitter?.value === "cancel") {
+      closeBulkTagDialog();
+      return;
+    }
+    await applyBulkTags();
+  });
+
+  bindTagEditor({
+    input: els.bulkTagInput,
+    getTags: () => state.bulkTags,
+    setTags: (tags) => {
+      state.bulkTags = tags;
+      renderChipEditor(els.bulkTagList, state.bulkTags);
     }
   });
 
@@ -483,6 +522,7 @@ function getVisibleSounds() {
 
 function render() {
   const visibleSounds = getVisibleSounds();
+  pruneSelection();
   els.soundGrid.classList.toggle("is-grouped", state.boardView === "groups");
   if (state.boardView === "groups") {
     els.soundGrid.replaceChildren(...renderGroupedSounds(visibleSounds));
@@ -494,11 +534,13 @@ function render() {
   renderTags();
   renderTagSuggestions();
   updateStats();
+  updateBulkActions(visibleSounds);
 }
 
 function renderSoundCard(sound) {
   const fragment = els.template.content.cloneNode(true);
   const card = fragment.querySelector(".sound-card");
+  const selectCheckbox = fragment.querySelector(".select-checkbox");
   const playButton = fragment.querySelector(".play-btn");
   const favoriteButton = fragment.querySelector(".favorite-btn");
   const shortcut = fragment.querySelector(".shortcut-pill");
@@ -513,6 +555,8 @@ function renderSoundCard(sound) {
 
   card.dataset.id = sound.id;
   card.classList.toggle("is-playing", state.playing.has(sound.id));
+  card.classList.toggle("is-selected", state.selectedIds.has(sound.id));
+  selectCheckbox.checked = state.selectedIds.has(sound.id);
   favoriteButton.classList.toggle("is-favorite", sound.favorite);
   favoriteButton.textContent = sound.favorite ? "★" : "☆";
   shortcut.textContent = sound.shortcut ? sound.shortcut.toUpperCase() : "-";
@@ -530,6 +574,7 @@ function renderSoundCard(sound) {
 
   drawWaveform(canvas, sound.waveform);
 
+  selectCheckbox.addEventListener("change", () => toggleSelection(sound.id, selectCheckbox.checked));
   playButton.addEventListener("click", () => playSound(sound.id));
   favoriteButton.addEventListener("click", () => toggleFavorite(sound.id));
   volume.addEventListener("input", () => setVolume(sound.id, Number(volume.value)));
@@ -607,6 +652,112 @@ function updateStats() {
   els.loadedStat.textContent = String(state.sounds.length);
   els.playingStat.textContent = String(state.playing.size);
   els.storageStat.textContent = formatBytes(storageBytes);
+}
+
+function updateBulkActions(visibleSounds = getVisibleSounds()) {
+  const selectedCount = state.selectedIds.size;
+  const visibleCount = visibleSounds.length;
+  els.bulkBar.classList.toggle("is-hidden", state.sounds.length === 0);
+  els.selectionCount.textContent = `${selectedCount} selected`;
+  els.selectVisible.disabled = visibleCount === 0;
+  els.clearSelection.disabled = selectedCount === 0;
+  els.favoriteSelected.disabled = selectedCount === 0;
+  els.unfavoriteSelected.disabled = selectedCount === 0;
+  els.tagSelected.disabled = selectedCount === 0;
+  els.deleteSelected.disabled = selectedCount === 0;
+}
+
+function pruneSelection() {
+  const knownIds = new Set(state.sounds.map((sound) => sound.id));
+  for (const id of state.selectedIds) {
+    if (!knownIds.has(id)) state.selectedIds.delete(id);
+  }
+}
+
+function toggleSelection(id, selected) {
+  if (selected) {
+    state.selectedIds.add(id);
+  } else {
+    state.selectedIds.delete(id);
+  }
+  render();
+}
+
+function selectVisibleSounds() {
+  const visibleSounds = getVisibleSounds();
+  for (const sound of visibleSounds) {
+    state.selectedIds.add(sound.id);
+  }
+  render();
+}
+
+function clearSelectedSounds() {
+  state.selectedIds.clear();
+  render();
+}
+
+function getSelectedSounds() {
+  return state.sounds.filter((sound) => state.selectedIds.has(sound.id));
+}
+
+async function setSelectedFavorite(favorite) {
+  const selectedSounds = getSelectedSounds();
+  if (!selectedSounds.length) return;
+  for (const sound of selectedSounds) {
+    sound.favorite = favorite;
+    await putSound(sound);
+  }
+  render();
+  showToast(`${favorite ? "Favorited" : "Unfavorited"} ${selectedSounds.length} selected clip${selectedSounds.length === 1 ? "" : "s"}.`);
+}
+
+function openBulkTagDialog() {
+  const selectedCount = state.selectedIds.size;
+  if (!selectedCount) return;
+  state.bulkTags = [];
+  els.bulkTagInput.value = "";
+  els.bulkTagCount.textContent = `${selectedCount} clip${selectedCount === 1 ? "" : "s"} selected.`;
+  renderChipEditor(els.bulkTagList, state.bulkTags);
+  els.bulkTagDialog.showModal();
+}
+
+function closeBulkTagDialog() {
+  state.bulkTags = [];
+  els.bulkTagInput.value = "";
+  els.bulkTagDialog.close();
+}
+
+async function applyBulkTags() {
+  const tags = addPendingTag(els.bulkTagInput, state.bulkTags);
+  if (!tags.length) {
+    showToast("Add at least one tag.");
+    return;
+  }
+
+  const selectedSounds = getSelectedSounds();
+  for (const sound of selectedSounds) {
+    sound.tags = normalizeTags([...sound.tags, ...tags]);
+    await putSound(sound);
+  }
+  closeBulkTagDialog();
+  render();
+  showToast(`Tagged ${selectedSounds.length} selected clip${selectedSounds.length === 1 ? "" : "s"}.`);
+}
+
+async function deleteSelectedSounds() {
+  const selectedSounds = getSelectedSounds();
+  if (!selectedSounds.length) return;
+  const confirmed = window.confirm(`Delete ${selectedSounds.length} selected clip${selectedSounds.length === 1 ? "" : "s"} from this board?`);
+  if (!confirmed) return;
+
+  for (const sound of selectedSounds) {
+    stopSound(sound.id);
+    await removeSound(sound.id);
+  }
+  state.sounds = state.sounds.filter((sound) => !state.selectedIds.has(sound.id));
+  state.selectedIds.clear();
+  render();
+  showToast(`Deleted ${selectedSounds.length} selected clip${selectedSounds.length === 1 ? "" : "s"}.`);
 }
 
 function playRandomVisibleSound() {
@@ -788,9 +939,12 @@ function renderChipEditor(container, tags) {
       if (container === els.editTagList) {
         state.editingTags = state.editingTags.filter((item) => item !== tag);
         renderChipEditor(els.editTagList, state.editingTags);
-      } else {
+      } else if (container === els.importTagList) {
         state.importTags = state.importTags.filter((item) => item !== tag);
         renderChipEditor(els.importTagList, state.importTags);
+      } else {
+        state.bulkTags = state.bulkTags.filter((item) => item !== tag);
+        renderChipEditor(els.bulkTagList, state.bulkTags);
       }
     });
     chip.replaceChildren(label, remove);
@@ -807,6 +961,7 @@ async function deleteSound(id) {
   stopSound(id);
   await removeSound(id);
   state.sounds = state.sounds.filter((item) => item.id !== id);
+  state.selectedIds.delete(id);
   showToast(`Deleted ${sound.name}.`);
   render();
 }
