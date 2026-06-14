@@ -428,6 +428,41 @@ button {
   color: var(--text);
 }
 
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.bulk-bar.is-hidden {
+  display: none;
+}
+
+.bulk-bar span {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.bulk-actions .secondary-btn,
+.bulk-actions .danger-btn {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
 .sound-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -486,6 +521,10 @@ button {
   border-color: var(--good);
 }
 
+.sound-card.is-selected {
+  border-color: var(--accent);
+}
+
 .card-topline,
 .clip-meta,
 .card-controls,
@@ -495,6 +534,24 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.card-topline {
+  align-items: flex-start;
+}
+
+.select-clip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.select-clip input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
 }
 
 .icon-btn {
@@ -782,6 +839,17 @@ dialog::backdrop {
   .toolbar-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+  }
+
+  .bulk-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .bulk-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    justify-content: stretch;
   }
 
   .toolbar-actions select {

@@ -110,6 +110,18 @@
 
         <div class="tag-strip" id="tag-strip" aria-label="Tag filters"></div>
 
+        <section class="bulk-bar" id="bulk-bar" aria-label="Bulk clip actions">
+          <span id="selection-count">0 selected</span>
+          <div class="bulk-actions">
+            <button id="select-visible" class="secondary-btn" type="button">Select Visible</button>
+            <button id="clear-selection" class="secondary-btn" type="button">Clear</button>
+            <button id="favorite-selected" class="secondary-btn" type="button">Favorite</button>
+            <button id="unfavorite-selected" class="secondary-btn" type="button">Unfavorite</button>
+            <button id="tag-selected" class="secondary-btn" type="button">Tag</button>
+            <button id="delete-selected" class="danger-btn" type="button">Delete</button>
+          </div>
+        </section>
+
         <section class="sound-grid" id="sound-grid" aria-live="polite"></section>
 
         <section class="empty-state" id="empty-state">
@@ -122,6 +134,10 @@
     <template id="sound-card-template">
       <article class="sound-card">
         <div class="card-topline">
+          <label class="select-clip">
+            <input class="select-checkbox" type="checkbox" aria-label="Select clip">
+            <span>Select</span>
+          </label>
           <button class="icon-btn favorite-btn" type="button" title="Toggle favorite" aria-label="Toggle favorite">☆</button>
           <span class="shortcut-pill"></span>
         </div>
@@ -194,6 +210,27 @@
         </label>
         <div class="dialog-actions">
           <button class="secondary-btn" value="cancel" type="submit">Skip</button>
+          <button class="primary-btn" value="default" type="submit">Apply Tags</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="bulk-tag-dialog">
+      <form method="dialog" class="dialog-card" id="bulk-tag-form">
+        <div class="dialog-heading">
+          <h2>Tag Selected Clips</h2>
+          <button class="icon-btn" value="cancel" type="submit" aria-label="Close">×</button>
+        </div>
+        <p class="dialog-copy" id="bulk-tag-count">0 clips selected.</p>
+        <label>
+          Tags to add
+          <span class="chip-editor" id="bulk-tag-editor">
+            <span class="chip-list" id="bulk-tag-list"></span>
+            <input id="bulk-tag-input" type="text" list="tag-suggestions" placeholder="Add tag">
+          </span>
+        </label>
+        <div class="dialog-actions">
+          <button class="secondary-btn" value="cancel" type="submit">Cancel</button>
           <button class="primary-btn" value="default" type="submit">Apply Tags</button>
         </div>
       </form>
