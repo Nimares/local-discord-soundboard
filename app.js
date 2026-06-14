@@ -14,6 +14,8 @@ const DEFAULT_AUDIO_POLISH = {
   fadeOut: 0,
   peakAmplitude: null
 };
+const DEFAULT_VOLUME_PERCENT = 100;
+const MAX_VOLUME_PERCENT = 150;
 const MAX_GAIN_PERCENT = 300;
 const MAX_FADE_SECONDS = 30;
 const NORMALIZATION_TARGET = 0.95;
@@ -280,7 +282,7 @@ async function serializeSoundForBackup(sound) {
     size: sound.size,
     tags: sound.tags,
     favorite: sound.favorite,
-    volume: sound.volume,
+    volume: normalizeVolume(sound.volume),
     shortcut: sound.shortcut,
     createdAt: sound.createdAt,
     duration: sound.duration,
@@ -385,7 +387,7 @@ async function restoreSoundFromBackup(entry, { existingIds, existingNames, usedS
     blob,
     tags: normalizeTags(Array.isArray(entry.tags) ? entry.tags : []),
     favorite: Boolean(entry.favorite),
-    volume: clampNumber(entry.volume, 0, 100, 100),
+    volume: normalizeVolume(entry.volume),
     shortcut: restoreShortcut(entry.shortcut, usedShortcuts),
     createdAt: safePositiveNumber(entry.createdAt, Date.now()),
     duration: safePositiveNumber(entry.duration, null),
@@ -462,6 +464,10 @@ function normalizeWaveform(waveform) {
 
 function normalizeGain(value) {
   return clampNumber(value, 0, MAX_GAIN_PERCENT, DEFAULT_AUDIO_POLISH.gain);
+}
+
+function normalizeVolume(value) {
+  return clampNumber(value, 0, MAX_VOLUME_PERCENT, DEFAULT_VOLUME_PERCENT);
 }
 
 function normalizeFade(value) {
@@ -565,7 +571,7 @@ async function importFiles(files) {
       blob: file,
       tags: [],
       favorite: false,
-      volume: 100,
+      volume: DEFAULT_VOLUME_PERCENT,
       shortcut: nextAvailableShortcut(),
       createdAt: Date.now(),
       duration: null,
@@ -934,11 +940,8 @@ function playSound(id) {
   if (trim.start > 0) {
     seekAudio(audio, trim.start);
   }
-  scheduleFadeEnvelope(entry, sound, polish, trim);
-  if (entry.context?.state === "suspended") {
-    entry.context.resume().catch((error) => console.warn("Could not resume audio context", error));
-  }
-  audio.play().catch(() => {
+  setInitialFadeEnvelope(entry, polish);
+  startPlayback(entry, sound, polish, trim).catch(() => {
     finishPlayback(id, audio, url);
     showToast("Playback was blocked. Click the clip again.");
   });
@@ -956,7 +959,7 @@ function getAudioPolish(sound) {
 }
 
 function getPlaybackGain(sound, polish = getAudioPolish(sound)) {
-  const volumeGain = clampNumber(sound.volume, 0, 150, 100) / 100;
+  const volumeGain = normalizeVolume(sound.volume) / 100;
   const clipGain = polish.gain / 100;
   return volumeGain * clipGain * getNormalizationMultiplier(polish);
 }
@@ -994,6 +997,19 @@ function createPlaybackRoute(audio, sound, polish, trim) {
     console.warn("Could not route clip through Web Audio", error);
     return null;
   }
+}
+
+async function startPlayback(entry, sound, polish, trim) {
+  if (entry.context?.state === "suspended") {
+    await entry.context.resume();
+  }
+  await entry.audio.play();
+  scheduleFadeEnvelope(entry, sound, polish, trim);
+}
+
+function setInitialFadeEnvelope(entry, polish) {
+  if (!entry.fadeGainNode) return;
+  entry.fadeGainNode.gain.value = polish.fadeIn > 0 ? 0 : 1;
 }
 
 function scheduleFadeEnvelope(entry, sound, polish, trim) {
@@ -1089,7 +1105,7 @@ async function toggleFavorite(id) {
 async function setVolume(id, volume) {
   const sound = state.sounds.find((item) => item.id === id);
   if (!sound) return;
-  sound.volume = volume;
+  sound.volume = normalizeVolume(volume);
   for (const entry of state.playing.get(id) || []) {
     updatePlaybackGain(entry, sound);
   }
