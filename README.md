@@ -8,7 +8,7 @@ The current implementation is a dependency-free browser app. It focuses on the f
 
 - Direct local upload with file picker or drag and drop
 - Persistent local storage through IndexedDB
-- Per-clip playback, volume, favorite state, chip-based tags, shortcut key, and non-destructive trims
+- Per-clip playback, volume, playback-only normalization/gain, fade in/out, favorite state, chip-based tags, shortcut key, and non-destructive trims
 - Search, tag filtering, favorites filter, recent filter, random visible clip, and stop all
 - View all clips in one grid or group clips by tag, with untagged clips kept visible
 - Bulk selection for visible clips, favorites, tags, and deletion
@@ -29,7 +29,9 @@ Then open `http://127.0.0.1:4173/` in a modern Chromium-based browser.
 
 ## Library Backups
 
-Use the Library panel to export a JSON backup containing sound metadata and embedded audio data. Importing a backup merges sounds into the current browser library, preserving tags, favorites, volume, trim points, and shortcuts when possible while avoiding duplicate names and shortcut conflicts.
+Use the Library panel to export a JSON backup containing sound metadata and embedded audio data. Importing a backup merges sounds into the current browser library, preserving tags, favorites, volume, trim points, playback polish settings, and shortcuts when possible while avoiding duplicate names and shortcut conflicts.
+
+Playback polish settings are applied only while a clip plays. Normalization, gain, fades, volume, and trims do not rewrite or replace the original stored audio blob.
 
 For Discord use, route the browser or future desktop app output into a virtual microphone device, then select that device as Discord's input:
 
@@ -42,8 +44,7 @@ For Discord use, route the browser or future desktop app output into a virtual m
 1. Package as a desktop app with Tauri or Electron.
 2. Add global hotkeys that work while Discord is focused.
 3. Add output-device selection and routing controls.
-4. Add normalization and fade in/out.
-5. Optional: add Discord bot mode for server-side voice-channel playback.
+4. Optional: add Discord bot mode for server-side voice-channel playback.
 
 ## Architecture Notes
 
