@@ -59,6 +59,8 @@ const els = {
   editTagList: document.querySelector("#edit-tag-list"),
   editTagInput: document.querySelector("#edit-tag-input"),
   editShortcut: document.querySelector("#edit-shortcut"),
+  editTrimStart: document.querySelector("#edit-trim-start"),
+  editTrimEnd: document.querySelector("#edit-trim-end"),
   editFavorite: document.querySelector("#edit-favorite"),
   importDialog: document.querySelector("#organize-import-dialog"),
   importForm: document.querySelector("#organize-import-form"),
@@ -266,6 +268,8 @@ async function serializeSoundForBackup(sound) {
     shortcut: sound.shortcut,
     createdAt: sound.createdAt,
     duration: sound.duration,
+    trimStart: sound.trimStart ?? 0,
+    trimEnd: sound.trimEnd ?? null,
     waveform: sound.waveform,
     audioData: await blobToDataUrl(sound.blob)
   };
@@ -364,8 +368,11 @@ async function restoreSoundFromBackup(entry, { existingIds, existingNames, usedS
     shortcut: restoreShortcut(entry.shortcut, usedShortcuts),
     createdAt: safePositiveNumber(entry.createdAt, Date.now()),
     duration: safePositiveNumber(entry.duration, null),
+    trimStart: 0,
+    trimEnd: null,
     waveform: normalizeWaveform(entry.waveform)
   };
+  applyTrimValues(sound, safeNumber(entry.trimStart, 0), safePositiveNumber(entry.trimEnd, null));
 
   existingNames.add(name.toLowerCase());
   return sound;
@@ -424,6 +431,42 @@ function normalizeWaveform(waveform) {
     .filter((value) => Number.isFinite(value));
 }
 
+function normalizeTrimRange(startValue, endValue, duration) {
+  const maxDuration = safePositiveNumber(duration, null);
+  const start = clampNumber(startValue, 0, maxDuration ?? Number.MAX_SAFE_INTEGER, 0);
+  const end = safePositiveNumber(endValue, null);
+  const trimmedEnd = end === null ? null : clampNumber(end, 0, maxDuration ?? Number.MAX_SAFE_INTEGER, null);
+  return {
+    start,
+    end: trimmedEnd !== null && trimmedEnd > start ? trimmedEnd : null
+  };
+}
+
+function applyTrimValues(sound, startValue, endValue) {
+  const trim = normalizeTrimRange(startValue, endValue, sound.duration);
+  sound.trimStart = trim.start;
+  sound.trimEnd = trim.end;
+}
+
+function readTrimInputs(sound) {
+  const startValue = els.editTrimStart.value.trim();
+  const endValue = els.editTrimEnd.value.trim();
+  const start = startValue ? Number(startValue) : 0;
+  const end = endValue ? Number(endValue) : null;
+  if (!Number.isFinite(start) || start < 0 || (end !== null && (!Number.isFinite(end) || end < 0))) {
+    return { error: "Trim times must be positive numbers." };
+  }
+  const trim = normalizeTrimRange(start, end, sound.duration);
+  if (end !== null && trim.end === null) {
+    return { error: "Trim end must be after trim start." };
+  }
+  return trim;
+}
+
+function getTrimRange(sound) {
+  return normalizeTrimRange(sound.trimStart ?? 0, sound.trimEnd ?? null, sound.duration);
+}
+
 function importSummary(importedCount, skippedCount) {
   const imported = `Imported ${importedCount} sound${importedCount === 1 ? "" : "s"}`;
   return skippedCount ? `${imported}, skipped ${skippedCount}.` : `${imported}.`;
@@ -452,6 +495,8 @@ async function importFiles(files) {
       shortcut: nextAvailableShortcut(),
       createdAt: Date.now(),
       duration: null,
+      trimStart: 0,
+      trimEnd: null,
       waveform: []
     };
     sound.duration = await readDuration(file).catch(() => null);
@@ -561,7 +606,7 @@ function renderSoundCard(sound) {
   favoriteButton.textContent = sound.favorite ? "★" : "☆";
   shortcut.textContent = sound.shortcut ? sound.shortcut.toUpperCase() : "-";
   name.textContent = sound.name;
-  duration.textContent = formatDuration(sound.duration);
+  duration.textContent = formatClipDuration(sound);
   fileSize.textContent = formatBytes(sound.size);
   volume.value = String(sound.volume ?? 100);
 
@@ -776,8 +821,21 @@ function playSound(id) {
 
   const url = URL.createObjectURL(sound.blob);
   const audio = new Audio(url);
+  const trim = getTrimRange(sound);
   audio.volume = Math.min(1, Math.max(0, (sound.volume ?? 100) / 100));
   audio.addEventListener("ended", () => finishPlayback(id, audio, url));
+  audio.addEventListener("loadedmetadata", () => {
+    if (trim.start > 0) {
+      seekAudio(audio, trim.start);
+    }
+  }, { once: true });
+  if (trim.end !== null) {
+    audio.addEventListener("timeupdate", () => {
+      if (audio.currentTime >= trim.end) {
+        finishPlayback(id, audio, url);
+      }
+    });
+  }
   audio.addEventListener("error", () => {
     finishPlayback(id, audio, url);
     showToast(`Could not play ${sound.name}.`);
@@ -785,11 +843,22 @@ function playSound(id) {
   const active = state.playing.get(id) || [];
   active.push({ audio, url });
   state.playing.set(id, active);
+  if (trim.start > 0) {
+    seekAudio(audio, trim.start);
+  }
   audio.play().catch(() => {
     finishPlayback(id, audio, url);
     showToast("Playback was blocked. Click the clip again.");
   });
   render();
+}
+
+function seekAudio(audio, seconds) {
+  try {
+    audio.currentTime = seconds;
+  } catch (error) {
+    console.warn("Could not seek audio", error);
+  }
 }
 
 function finishPlayback(id, audio, url) {
@@ -844,6 +913,8 @@ function openEdit(id) {
   els.editTagInput.value = "";
   renderChipEditor(els.editTagList, state.editingTags);
   els.editShortcut.value = sound.shortcut || "";
+  els.editTrimStart.value = sound.trimStart ? formatTrimInput(sound.trimStart) : "";
+  els.editTrimEnd.value = sound.trimEnd ? formatTrimInput(sound.trimEnd) : "";
   els.editFavorite.checked = sound.favorite;
   els.dialog.showModal();
 }
@@ -857,9 +928,16 @@ async function saveEdit() {
     showToast(`Shortcut already used by ${shortcutOwner.name}.`);
     return;
   }
+  const trim = readTrimInputs(sound);
+  if (trim.error) {
+    showToast(trim.error);
+    return;
+  }
   sound.name = els.editName.value.trim() || sound.name;
   sound.tags = addPendingTag(els.editTagInput, state.editingTags);
   sound.shortcut = shortcut;
+  sound.trimStart = trim.start;
+  sound.trimEnd = trim.end;
   sound.favorite = els.editFavorite.checked;
   await putSound(sound);
   els.dialog.close();
@@ -1052,6 +1130,20 @@ function formatDuration(duration) {
   const minutes = Math.floor(duration / 60);
   const seconds = Math.floor(duration % 60).toString().padStart(2, "0");
   return `${minutes}:${seconds}`;
+}
+
+function formatClipDuration(sound) {
+  const trim = getTrimRange(sound);
+  if (trim.start > 0 || trim.end !== null) {
+    const end = trim.end ?? sound.duration;
+    const trimmedDuration = end ? Math.max(0, end - trim.start) : null;
+    return `${formatDuration(trimmedDuration)} trim`;
+  }
+  return formatDuration(sound.duration);
+}
+
+function formatTrimInput(seconds) {
+  return Number(seconds).toFixed(2).replace(/\.?0+$/, "");
 }
 
 function formatBytes(bytes) {
