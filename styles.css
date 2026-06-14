@@ -713,6 +713,12 @@ dialog::backdrop {
   padding: 0 12px;
 }
 
+.trim-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
 .chip-editor {
   display: flex;
   width: 100%;
@@ -850,6 +856,10 @@ dialog::backdrop {
     display: grid;
     grid-template-columns: 1fr 1fr;
     justify-content: stretch;
+  }
+
+  .trim-grid {
+    grid-template-columns: 1fr;
   }
 
   .toolbar-actions select {

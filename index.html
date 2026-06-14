@@ -183,6 +183,16 @@
           Shortcut
           <input id="edit-shortcut" type="text" maxlength="1" placeholder="1">
         </label>
+        <div class="trim-grid" aria-label="Playback trim">
+          <label>
+            Trim start
+            <input id="edit-trim-start" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>
+            Trim end
+            <input id="edit-trim-end" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Full">
+          </label>
+        </div>
         <label class="checkbox-row">
           <input id="edit-favorite" type="checkbox">
           Favorite
