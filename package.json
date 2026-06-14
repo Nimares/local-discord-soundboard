@@ -1,0 +1,9 @@
+{
+  "name": "local-discord-soundboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check app.js && node --check src/config.js && node --check src/clip-utils.js && node --check src/audio-analysis.js && node --check src/storage.js"
+  }
+}

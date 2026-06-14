@@ -1,25 +1,44 @@
 "use strict";
 
-const DB_NAME = "local-sound-board";
-const DB_VERSION = 1;
-const STORE_NAME = "sounds";
-const THEME_STORAGE_KEY = "sound-board-theme";
-const BACKUP_FORMAT_VERSION = 1;
-const SHORTCUT_KEYS = "1234567890qwertyuiopasdfghjklzxcvbnm";
-const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "webm"]);
-const DEFAULT_AUDIO_POLISH = {
-  normalize: false,
-  gain: 100,
-  fadeIn: 0,
-  fadeOut: 0,
-  peakAmplitude: null
-};
-const DEFAULT_VOLUME_PERCENT = 100;
-const MAX_VOLUME_PERCENT = 150;
-const MAX_GAIN_PERCENT = 300;
-const MAX_FADE_SECONDS = 30;
-const NORMALIZATION_TARGET = 0.95;
-const MAX_NORMALIZATION_MULTIPLIER = 4;
+import {
+  BACKUP_FORMAT_VERSION,
+  DEFAULT_AUDIO_POLISH,
+  DEFAULT_VOLUME_PERCENT,
+  MAX_FADE_SECONDS,
+  MAX_GAIN_PERCENT,
+  MAX_NORMALIZATION_MULTIPLIER,
+  NORMALIZATION_TARGET,
+  SHORTCUT_KEYS,
+  THEME_STORAGE_KEY
+} from "./src/config.js";
+import {
+  analyzeAudio,
+  measurePeakAmplitude,
+  readDuration
+} from "./src/audio-analysis.js";
+import {
+  applyTrimValues,
+  cleanFileName,
+  clampNumber,
+  getTrimRange,
+  guessMimeType,
+  isAudioFile,
+  normalizeFade,
+  normalizeGain,
+  normalizePeakAmplitude,
+  normalizeTags,
+  normalizeTrimRange,
+  normalizeVolume,
+  normalizeWaveform,
+  safeNumber,
+  safePositiveNumber,
+  uniqueName
+} from "./src/clip-utils.js";
+import {
+  getAllSounds,
+  putSound,
+  removeSound
+} from "./src/storage.js";
 
 const state = {
   sounds: [],
@@ -93,7 +112,6 @@ const els = {
   toast: document.querySelector("#toast")
 };
 
-let dbPromise = null;
 let playbackAudioContext = null;
 
 init().catch((error) => {
@@ -440,62 +458,6 @@ function restoreShortcut(shortcut, usedShortcuts) {
   return "";
 }
 
-function safeNumber(value, fallback) {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : fallback;
-}
-
-function safePositiveNumber(value, fallback) {
-  const number = safeNumber(value, fallback);
-  return number > 0 ? number : fallback;
-}
-
-function clampNumber(value, min, max, fallback) {
-  const number = safeNumber(value, fallback);
-  return Math.min(max, Math.max(min, number));
-}
-
-function normalizeWaveform(waveform) {
-  if (!Array.isArray(waveform)) return [];
-  return waveform
-    .map((value) => clampNumber(value, 0, 1, 0))
-    .filter((value) => Number.isFinite(value));
-}
-
-function normalizeGain(value) {
-  return clampNumber(value, 0, MAX_GAIN_PERCENT, DEFAULT_AUDIO_POLISH.gain);
-}
-
-function normalizeVolume(value) {
-  return clampNumber(value, 0, MAX_VOLUME_PERCENT, DEFAULT_VOLUME_PERCENT);
-}
-
-function normalizeFade(value) {
-  return clampNumber(value, 0, MAX_FADE_SECONDS, 0);
-}
-
-function normalizePeakAmplitude(value) {
-  const peak = safeNumber(value, DEFAULT_AUDIO_POLISH.peakAmplitude);
-  return peak > 0 && peak <= 1 ? peak : DEFAULT_AUDIO_POLISH.peakAmplitude;
-}
-
-function normalizeTrimRange(startValue, endValue, duration) {
-  const maxDuration = safePositiveNumber(duration, null);
-  const start = clampNumber(startValue, 0, maxDuration ?? Number.MAX_SAFE_INTEGER, 0);
-  const end = safePositiveNumber(endValue, null);
-  const trimmedEnd = end === null ? null : clampNumber(end, 0, maxDuration ?? Number.MAX_SAFE_INTEGER, null);
-  return {
-    start,
-    end: trimmedEnd !== null && trimmedEnd > start ? trimmedEnd : null
-  };
-}
-
-function applyTrimValues(sound, startValue, endValue) {
-  const trim = normalizeTrimRange(startValue, endValue, sound.duration);
-  sound.trimStart = trim.start;
-  sound.trimEnd = trim.end;
-}
-
 function readTrimInputs(sound) {
   const startValue = els.editTrimStart.value.trim();
   const endValue = els.editTrimEnd.value.trim();
@@ -541,10 +503,6 @@ function readAudioPolishInputs(trim, sound) {
     fadeIn,
     fadeOut
   };
-}
-
-function getTrimRange(sound) {
-  return normalizeTrimRange(sound.trimStart ?? 0, sound.trimEnd ?? null, sound.duration);
 }
 
 function importSummary(importedCount, skippedCount) {
@@ -601,40 +559,12 @@ async function importFiles(files) {
   openImportOrganizer(created);
 }
 
-function isAudioFile(file) {
-  const extension = file.name.split(".").pop()?.toLowerCase();
-  return file.type.startsWith("audio/") || AUDIO_EXTENSIONS.has(extension);
-}
-
-function cleanFileName(name) {
-  return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim() || "Untitled";
-}
-
-function uniqueName(baseName, existingNames) {
-  let name = baseName;
-  let index = 2;
-  while (existingNames.has(name.toLowerCase())) {
-    name = `${baseName} ${index}`;
-    index += 1;
-  }
-  return name;
-}
-
 function nextAvailableShortcut() {
   const used = new Set(state.sounds.map((sound) => sound.shortcut).filter(Boolean));
   for (const key of SHORTCUT_KEYS) {
     if (!used.has(key)) return key;
   }
   return "";
-}
-
-function guessMimeType(fileName) {
-  const extension = fileName.split(".").pop()?.toLowerCase();
-  if (extension === "mp3") return "audio/mpeg";
-  if (extension === "m4a") return "audio/mp4";
-  if (extension === "opus") return "audio/opus";
-  if (extension) return `audio/${extension}`;
-  return "application/octet-stream";
 }
 
 function getVisibleSounds() {
@@ -1229,14 +1159,6 @@ function addPendingTag(input, tags) {
   return nextTags;
 }
 
-function normalizeTags(tags) {
-  return tags
-    .flatMap((tag) => String(tag).split(","))
-    .map((tag) => tag.trim().toLowerCase())
-    .filter(Boolean)
-    .filter((tag, index, allTags) => allTags.indexOf(tag) === index);
-}
-
 function renderChipEditor(container, tags) {
   const chips = tags.map((tag) => {
     const chip = document.createElement("span");
@@ -1308,71 +1230,6 @@ async function hydrateDurations() {
   }
 }
 
-function readDuration(blob) {
-  return new Promise((resolve, reject) => {
-    const audio = document.createElement("audio");
-    const url = URL.createObjectURL(blob);
-    audio.preload = "metadata";
-    audio.addEventListener("loadedmetadata", () => {
-      const duration = Number.isFinite(audio.duration) ? audio.duration : null;
-      URL.revokeObjectURL(url);
-      resolve(duration);
-    });
-    audio.addEventListener("error", () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("metadata unavailable"));
-    });
-    audio.src = url;
-  });
-}
-
-async function analyzeAudio(blob) {
-  const arrayBuffer = await blob.arrayBuffer();
-  const audioContext = new AudioContext();
-  const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
-  const waveform = buildWaveformFromBuffer(audioBuffer);
-  const peakAmplitude = measurePeakFromBuffer(audioBuffer);
-  await audioContext.close();
-  return { waveform, peakAmplitude };
-}
-
-async function measurePeakAmplitude(blob) {
-  const arrayBuffer = await blob.arrayBuffer();
-  const audioContext = new AudioContext();
-  const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
-  const peakAmplitude = measurePeakFromBuffer(audioBuffer);
-  await audioContext.close();
-  return peakAmplitude;
-}
-
-function buildWaveformFromBuffer(audioBuffer) {
-  const channel = audioBuffer.getChannelData(0);
-  const buckets = 48;
-  const bucketSize = Math.max(1, Math.floor(channel.length / buckets));
-  const values = [];
-  for (let index = 0; index < buckets; index += 1) {
-    let sum = 0;
-    const start = index * bucketSize;
-    const end = Math.min(channel.length, start + bucketSize);
-    for (let sample = start; sample < end; sample += 1) {
-      sum += Math.abs(channel[sample]);
-    }
-    values.push(Math.min(1, sum / (end - start || 1) * 2.8));
-  }
-  return values;
-}
-
-function measurePeakFromBuffer(audioBuffer) {
-  let peak = 0;
-  for (let channelIndex = 0; channelIndex < audioBuffer.numberOfChannels; channelIndex += 1) {
-    const channel = audioBuffer.getChannelData(channelIndex);
-    for (let index = 0; index < channel.length; index += 1) {
-      peak = Math.max(peak, Math.abs(channel[index]));
-    }
-  }
-  return normalizePeakAmplitude(peak);
-}
-
 function drawWaveform(canvas, values) {
   const ctx = canvas.getContext("2d");
   const width = canvas.width;
@@ -1436,51 +1293,4 @@ function showToast(message) {
   state.toastTimer = window.setTimeout(() => {
     els.toast.classList.remove("is-visible");
   }, 2600);
-}
-
-function openDb() {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.addEventListener("upgradeneeded", () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: "id" });
-        store.createIndex("createdAt", "createdAt");
-      }
-    });
-    request.addEventListener("success", () => resolve(request.result));
-    request.addEventListener("error", () => reject(request.error));
-  });
-  return dbPromise;
-}
-
-async function getAllSounds() {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, "readonly");
-    const request = transaction.objectStore(STORE_NAME).getAll();
-    request.addEventListener("success", () => resolve(request.result.sort((a, b) => b.createdAt - a.createdAt)));
-    request.addEventListener("error", () => reject(request.error));
-  });
-}
-
-async function putSound(sound) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).put(sound);
-    transaction.addEventListener("complete", resolve);
-    transaction.addEventListener("error", () => reject(transaction.error));
-  });
-}
-
-async function removeSound(id) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).delete(id);
-    transaction.addEventListener("complete", resolve);
-    transaction.addEventListener("error", () => reject(transaction.error));
-  });
 }
