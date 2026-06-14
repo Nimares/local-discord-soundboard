@@ -16,6 +16,8 @@ const DEFAULT_AUDIO_POLISH = {
 };
 const MAX_GAIN_PERCENT = 300;
 const MAX_FADE_SECONDS = 30;
+const NORMALIZATION_TARGET = 0.95;
+const MAX_NORMALIZATION_MULTIPLIER = 4;
 
 const state = {
   sounds: [],
@@ -90,6 +92,7 @@ const els = {
 };
 
 let dbPromise = null;
+let playbackAudioContext = null;
 
 init().catch((error) => {
   console.error(error);
@@ -396,6 +399,9 @@ async function restoreSoundFromBackup(entry, { existingIds, existingNames, usedS
     waveform: normalizeWaveform(entry.waveform)
   };
   applyTrimValues(sound, safeNumber(entry.trimStart, 0), safePositiveNumber(entry.trimEnd, null));
+  if (sound.normalize && !sound.peakAmplitude) {
+    sound.peakAmplitude = await measurePeakAmplitude(blob).catch(() => DEFAULT_AUDIO_POLISH.peakAmplitude);
+  }
 
   existingNames.add(name.toLowerCase());
   return sound;
@@ -573,7 +579,11 @@ async function importFiles(files) {
       waveform: []
     };
     sound.duration = await readDuration(file).catch(() => null);
-    sound.waveform = await buildWaveform(file).catch(() => []);
+    const analysis = await analyzeAudio(file).catch(() => null);
+    if (analysis) {
+      sound.waveform = analysis.waveform;
+      sound.peakAmplitude = analysis.peakAmplitude;
+    }
     await putSound(sound);
     state.sounds.unshift(sound);
     existingNames.add(sound.name.toLowerCase());
@@ -895,7 +905,11 @@ function playSound(id) {
   const url = URL.createObjectURL(sound.blob);
   const audio = new Audio(url);
   const trim = getTrimRange(sound);
-  audio.volume = Math.min(1, Math.max(0, (sound.volume ?? 100) / 100));
+  const polish = getAudioPolish(sound);
+  const playbackRoute = createPlaybackRoute(audio, sound, polish, trim);
+  if (!playbackRoute) {
+    audio.volume = Math.min(1, getPlaybackGain(sound, polish));
+  }
   audio.addEventListener("ended", () => finishPlayback(id, audio, url));
   audio.addEventListener("loadedmetadata", () => {
     if (trim.start > 0) {
@@ -914,16 +928,101 @@ function playSound(id) {
     showToast(`Could not play ${sound.name}.`);
   });
   const active = state.playing.get(id) || [];
-  active.push({ audio, url });
+  const entry = { audio, url, ...playbackRoute };
+  active.push(entry);
   state.playing.set(id, active);
   if (trim.start > 0) {
     seekAudio(audio, trim.start);
+  }
+  scheduleFadeEnvelope(entry, sound, polish, trim);
+  if (entry.context?.state === "suspended") {
+    entry.context.resume().catch((error) => console.warn("Could not resume audio context", error));
   }
   audio.play().catch(() => {
     finishPlayback(id, audio, url);
     showToast("Playback was blocked. Click the clip again.");
   });
   render();
+}
+
+function getAudioPolish(sound) {
+  return {
+    normalize: Boolean(sound.normalize),
+    gain: normalizeGain(sound.gain),
+    fadeIn: normalizeFade(sound.fadeIn),
+    fadeOut: normalizeFade(sound.fadeOut),
+    peakAmplitude: normalizePeakAmplitude(sound.peakAmplitude)
+  };
+}
+
+function getPlaybackGain(sound, polish = getAudioPolish(sound)) {
+  const volumeGain = clampNumber(sound.volume, 0, 150, 100) / 100;
+  const clipGain = polish.gain / 100;
+  return volumeGain * clipGain * getNormalizationMultiplier(polish);
+}
+
+function getNormalizationMultiplier(polish) {
+  if (!polish.normalize || !polish.peakAmplitude) return 1;
+  return Math.min(MAX_NORMALIZATION_MULTIPLIER, NORMALIZATION_TARGET / polish.peakAmplitude);
+}
+
+function getAudioContext() {
+  const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextConstructor) return null;
+  if (!playbackAudioContext) {
+    playbackAudioContext = new AudioContextConstructor();
+  }
+  return playbackAudioContext;
+}
+
+function createPlaybackRoute(audio, sound, polish, trim) {
+  const context = getAudioContext();
+  if (!context) return null;
+
+  try {
+    const sourceNode = context.createMediaElementSource(audio);
+    const polishGainNode = context.createGain();
+    const fadeGainNode = context.createGain();
+    polishGainNode.gain.value = getPlaybackGain(sound, polish);
+    fadeGainNode.gain.value = 1;
+    sourceNode.connect(polishGainNode);
+    polishGainNode.connect(fadeGainNode);
+    fadeGainNode.connect(context.destination);
+    audio.volume = 1;
+    return { context, sourceNode, polishGainNode, fadeGainNode };
+  } catch (error) {
+    console.warn("Could not route clip through Web Audio", error);
+    return null;
+  }
+}
+
+function scheduleFadeEnvelope(entry, sound, polish, trim) {
+  if (!entry.fadeGainNode || !entry.context) return;
+
+  const duration = getPlaybackDuration(sound, trim);
+  const fadeIn = duration === null ? polish.fadeIn : Math.min(polish.fadeIn, duration);
+  const fadeOut = duration === null ? 0 : Math.min(polish.fadeOut, Math.max(0, duration - fadeIn));
+  const startTime = entry.context.currentTime;
+  const fadeParam = entry.fadeGainNode.gain;
+
+  fadeParam.cancelScheduledValues(startTime);
+  if (fadeIn > 0) {
+    fadeParam.setValueAtTime(0, startTime);
+    fadeParam.linearRampToValueAtTime(1, startTime + fadeIn);
+  } else {
+    fadeParam.setValueAtTime(1, startTime);
+  }
+
+  if (duration !== null && fadeOut > 0) {
+    const fadeOutStart = startTime + Math.max(0, duration - fadeOut);
+    fadeParam.setValueAtTime(1, fadeOutStart);
+    fadeParam.linearRampToValueAtTime(0, startTime + duration);
+  }
+}
+
+function getPlaybackDuration(sound, trim) {
+  const end = trim.end ?? sound.duration;
+  return end ? Math.max(0, end - trim.start) : null;
 }
 
 function seekAudio(audio, seconds) {
@@ -935,9 +1034,10 @@ function seekAudio(audio, seconds) {
 }
 
 function finishPlayback(id, audio, url) {
-  audio.pause();
-  URL.revokeObjectURL(url);
-  const active = (state.playing.get(id) || []).filter((entry) => entry.audio !== audio);
+  const entries = state.playing.get(id) || [];
+  const finishedEntry = entries.find((entry) => entry.audio === audio);
+  cleanupPlaybackEntry(finishedEntry || { audio, url });
+  const active = entries.filter((entry) => entry.audio !== audio);
   if (active.length) {
     state.playing.set(id, active);
   } else {
@@ -949,13 +1049,33 @@ function finishPlayback(id, audio, url) {
 function stopAllSounds() {
   for (const entries of state.playing.values()) {
     for (const entry of entries) {
-      entry.audio.pause();
-      entry.audio.currentTime = 0;
-      URL.revokeObjectURL(entry.url);
+      cleanupPlaybackEntry(entry);
     }
   }
   state.playing.clear();
   render();
+}
+
+function cleanupPlaybackEntry(entry) {
+  entry.audio.pause();
+  try {
+    entry.audio.currentTime = 0;
+  } catch (error) {
+    console.warn("Could not reset audio playback", error);
+  }
+  URL.revokeObjectURL(entry.url);
+  disconnectAudioNode(entry.sourceNode);
+  disconnectAudioNode(entry.polishGainNode);
+  disconnectAudioNode(entry.fadeGainNode);
+}
+
+function disconnectAudioNode(node) {
+  if (!node) return;
+  try {
+    node.disconnect();
+  } catch (error) {
+    console.warn("Could not disconnect audio node", error);
+  }
 }
 
 async function toggleFavorite(id) {
@@ -971,10 +1091,19 @@ async function setVolume(id, volume) {
   if (!sound) return;
   sound.volume = volume;
   for (const entry of state.playing.get(id) || []) {
-    entry.audio.volume = Math.min(1, Math.max(0, volume / 100));
+    updatePlaybackGain(entry, sound);
   }
   await putSound(sound);
   updateStats();
+}
+
+function updatePlaybackGain(entry, sound) {
+  const gain = getPlaybackGain(sound);
+  if (entry.polishGainNode) {
+    entry.polishGainNode.gain.setValueAtTime(gain, entry.context.currentTime);
+  } else {
+    entry.audio.volume = Math.min(1, gain);
+  }
 }
 
 function openEdit(id) {
@@ -1024,6 +1153,9 @@ async function saveEdit() {
   sound.gain = polish.gain;
   sound.fadeIn = polish.fadeIn;
   sound.fadeOut = polish.fadeOut;
+  if (sound.normalize && !sound.peakAmplitude) {
+    sound.peakAmplitude = await measurePeakAmplitude(sound.blob).catch(() => DEFAULT_AUDIO_POLISH.peakAmplitude);
+  }
   sound.favorite = els.editFavorite.checked;
   await putSound(sound);
   els.dialog.close();
@@ -1132,21 +1264,28 @@ async function deleteSound(id) {
 
 function stopSound(id) {
   for (const entry of state.playing.get(id) || []) {
-    entry.audio.pause();
-    URL.revokeObjectURL(entry.url);
+    cleanupPlaybackEntry(entry);
   }
   state.playing.delete(id);
 }
 
 async function hydrateDurations() {
-  let changed = false;
   for (const sound of state.sounds) {
+    let changed = false;
     if (!sound.duration) {
       sound.duration = await readDuration(sound.blob).catch(() => null);
       changed = true;
     }
     if (!sound.waveform?.length) {
-      sound.waveform = await buildWaveform(sound.blob).catch(() => []);
+      const analysis = await analyzeAudio(sound.blob).catch(() => null);
+      if (analysis) {
+        sound.waveform = analysis.waveform;
+        sound.peakAmplitude = analysis.peakAmplitude;
+        changed = true;
+      }
+    }
+    if (sound.normalize && !sound.peakAmplitude) {
+      sound.peakAmplitude = await measurePeakAmplitude(sound.blob).catch(() => DEFAULT_AUDIO_POLISH.peakAmplitude);
       changed = true;
     }
     if (changed) await putSound(sound);
@@ -1171,10 +1310,26 @@ function readDuration(blob) {
   });
 }
 
-async function buildWaveform(blob) {
+async function analyzeAudio(blob) {
   const arrayBuffer = await blob.arrayBuffer();
   const audioContext = new AudioContext();
   const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+  const waveform = buildWaveformFromBuffer(audioBuffer);
+  const peakAmplitude = measurePeakFromBuffer(audioBuffer);
+  await audioContext.close();
+  return { waveform, peakAmplitude };
+}
+
+async function measurePeakAmplitude(blob) {
+  const arrayBuffer = await blob.arrayBuffer();
+  const audioContext = new AudioContext();
+  const audioBuffer = await audioContext.decodeAudioData(arrayBuffer.slice(0));
+  const peakAmplitude = measurePeakFromBuffer(audioBuffer);
+  await audioContext.close();
+  return peakAmplitude;
+}
+
+function buildWaveformFromBuffer(audioBuffer) {
   const channel = audioBuffer.getChannelData(0);
   const buckets = 48;
   const bucketSize = Math.max(1, Math.floor(channel.length / buckets));
@@ -1188,8 +1343,18 @@ async function buildWaveform(blob) {
     }
     values.push(Math.min(1, sum / (end - start || 1) * 2.8));
   }
-  await audioContext.close();
   return values;
+}
+
+function measurePeakFromBuffer(audioBuffer) {
+  let peak = 0;
+  for (let channelIndex = 0; channelIndex < audioBuffer.numberOfChannels; channelIndex += 1) {
+    const channel = audioBuffer.getChannelData(channelIndex);
+    for (let index = 0; index < channel.length; index += 1) {
+      peak = Math.max(peak, Math.abs(channel[index]));
+    }
+  }
+  return normalizePeakAmplitude(peak);
 }
 
 function drawWaveform(canvas, values) {
