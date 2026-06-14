@@ -7,6 +7,15 @@ const THEME_STORAGE_KEY = "sound-board-theme";
 const BACKUP_FORMAT_VERSION = 1;
 const SHORTCUT_KEYS = "1234567890qwertyuiopasdfghjklzxcvbnm";
 const AUDIO_EXTENSIONS = new Set(["mp3", "wav", "ogg", "flac", "m4a", "aac", "opus", "webm"]);
+const DEFAULT_AUDIO_POLISH = {
+  normalize: false,
+  gain: 100,
+  fadeIn: 0,
+  fadeOut: 0,
+  peakAmplitude: null
+};
+const MAX_GAIN_PERCENT = 300;
+const MAX_FADE_SECONDS = 30;
 
 const state = {
   sounds: [],
@@ -61,6 +70,10 @@ const els = {
   editShortcut: document.querySelector("#edit-shortcut"),
   editTrimStart: document.querySelector("#edit-trim-start"),
   editTrimEnd: document.querySelector("#edit-trim-end"),
+  editNormalize: document.querySelector("#edit-normalize"),
+  editGain: document.querySelector("#edit-gain"),
+  editFadeIn: document.querySelector("#edit-fade-in"),
+  editFadeOut: document.querySelector("#edit-fade-out"),
   editFavorite: document.querySelector("#edit-favorite"),
   importDialog: document.querySelector("#organize-import-dialog"),
   importForm: document.querySelector("#organize-import-form"),
@@ -270,6 +283,11 @@ async function serializeSoundForBackup(sound) {
     duration: sound.duration,
     trimStart: sound.trimStart ?? 0,
     trimEnd: sound.trimEnd ?? null,
+    normalize: Boolean(sound.normalize),
+    gain: normalizeGain(sound.gain),
+    fadeIn: normalizeFade(sound.fadeIn),
+    fadeOut: normalizeFade(sound.fadeOut),
+    peakAmplitude: normalizePeakAmplitude(sound.peakAmplitude),
     waveform: sound.waveform,
     audioData: await blobToDataUrl(sound.blob)
   };
@@ -370,6 +388,11 @@ async function restoreSoundFromBackup(entry, { existingIds, existingNames, usedS
     duration: safePositiveNumber(entry.duration, null),
     trimStart: 0,
     trimEnd: null,
+    normalize: Boolean(entry.normalize),
+    gain: normalizeGain(entry.gain),
+    fadeIn: normalizeFade(entry.fadeIn),
+    fadeOut: normalizeFade(entry.fadeOut),
+    peakAmplitude: normalizePeakAmplitude(entry.peakAmplitude),
     waveform: normalizeWaveform(entry.waveform)
   };
   applyTrimValues(sound, safeNumber(entry.trimStart, 0), safePositiveNumber(entry.trimEnd, null));
@@ -431,6 +454,19 @@ function normalizeWaveform(waveform) {
     .filter((value) => Number.isFinite(value));
 }
 
+function normalizeGain(value) {
+  return clampNumber(value, 0, MAX_GAIN_PERCENT, DEFAULT_AUDIO_POLISH.gain);
+}
+
+function normalizeFade(value) {
+  return clampNumber(value, 0, MAX_FADE_SECONDS, 0);
+}
+
+function normalizePeakAmplitude(value) {
+  const peak = safeNumber(value, DEFAULT_AUDIO_POLISH.peakAmplitude);
+  return peak > 0 && peak <= 1 ? peak : DEFAULT_AUDIO_POLISH.peakAmplitude;
+}
+
 function normalizeTrimRange(startValue, endValue, duration) {
   const maxDuration = safePositiveNumber(duration, null);
   const start = clampNumber(startValue, 0, maxDuration ?? Number.MAX_SAFE_INTEGER, 0);
@@ -461,6 +497,38 @@ function readTrimInputs(sound) {
     return { error: "Trim end must be after trim start." };
   }
   return trim;
+}
+
+function readAudioPolishInputs(trim, sound) {
+  const gainValue = els.editGain.value.trim();
+  const fadeInValue = els.editFadeIn.value.trim();
+  const fadeOutValue = els.editFadeOut.value.trim();
+  const gain = gainValue ? Number(gainValue) : DEFAULT_AUDIO_POLISH.gain;
+  const fadeIn = fadeInValue ? Number(fadeInValue) : DEFAULT_AUDIO_POLISH.fadeIn;
+  const fadeOut = fadeOutValue ? Number(fadeOutValue) : DEFAULT_AUDIO_POLISH.fadeOut;
+
+  if (!Number.isFinite(gain) || gain < 0 || gain > MAX_GAIN_PERCENT) {
+    return { error: `Gain must be between 0 and ${MAX_GAIN_PERCENT}%.` };
+  }
+  if (!Number.isFinite(fadeIn) || !Number.isFinite(fadeOut) || fadeIn < 0 || fadeOut < 0) {
+    return { error: "Fade times must be positive numbers." };
+  }
+  if (fadeIn > MAX_FADE_SECONDS || fadeOut > MAX_FADE_SECONDS) {
+    return { error: `Fades can be at most ${MAX_FADE_SECONDS} seconds.` };
+  }
+
+  const end = trim.end ?? sound.duration;
+  const playableDuration = end ? Math.max(0, end - trim.start) : null;
+  if (playableDuration !== null && fadeIn + fadeOut > playableDuration) {
+    return { error: "Fades must fit inside the trimmed clip." };
+  }
+
+  return {
+    normalize: els.editNormalize.checked,
+    gain,
+    fadeIn,
+    fadeOut
+  };
 }
 
 function getTrimRange(sound) {
@@ -497,6 +565,11 @@ async function importFiles(files) {
       duration: null,
       trimStart: 0,
       trimEnd: null,
+      normalize: DEFAULT_AUDIO_POLISH.normalize,
+      gain: DEFAULT_AUDIO_POLISH.gain,
+      fadeIn: DEFAULT_AUDIO_POLISH.fadeIn,
+      fadeOut: DEFAULT_AUDIO_POLISH.fadeOut,
+      peakAmplitude: DEFAULT_AUDIO_POLISH.peakAmplitude,
       waveform: []
     };
     sound.duration = await readDuration(file).catch(() => null);
@@ -915,6 +988,10 @@ function openEdit(id) {
   els.editShortcut.value = sound.shortcut || "";
   els.editTrimStart.value = sound.trimStart ? formatTrimInput(sound.trimStart) : "";
   els.editTrimEnd.value = sound.trimEnd ? formatTrimInput(sound.trimEnd) : "";
+  els.editNormalize.checked = Boolean(sound.normalize);
+  els.editGain.value = formatNumberInput(normalizeGain(sound.gain));
+  els.editFadeIn.value = sound.fadeIn ? formatNumberInput(normalizeFade(sound.fadeIn)) : "";
+  els.editFadeOut.value = sound.fadeOut ? formatNumberInput(normalizeFade(sound.fadeOut)) : "";
   els.editFavorite.checked = sound.favorite;
   els.dialog.showModal();
 }
@@ -933,11 +1010,20 @@ async function saveEdit() {
     showToast(trim.error);
     return;
   }
+  const polish = readAudioPolishInputs(trim, sound);
+  if (polish.error) {
+    showToast(polish.error);
+    return;
+  }
   sound.name = els.editName.value.trim() || sound.name;
   sound.tags = addPendingTag(els.editTagInput, state.editingTags);
   sound.shortcut = shortcut;
   sound.trimStart = trim.start;
   sound.trimEnd = trim.end;
+  sound.normalize = polish.normalize;
+  sound.gain = polish.gain;
+  sound.fadeIn = polish.fadeIn;
+  sound.fadeOut = polish.fadeOut;
   sound.favorite = els.editFavorite.checked;
   await putSound(sound);
   els.dialog.close();
@@ -1144,6 +1230,10 @@ function formatClipDuration(sound) {
 
 function formatTrimInput(seconds) {
   return Number(seconds).toFixed(2).replace(/\.?0+$/, "");
+}
+
+function formatNumberInput(number) {
+  return Number(number).toFixed(2).replace(/\.?0+$/, "");
 }
 
 function formatBytes(bytes) {

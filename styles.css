@@ -713,10 +713,29 @@ dialog::backdrop {
   padding: 0 12px;
 }
 
-.trim-grid {
+.trim-grid,
+.polish-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.polish-grid {
+  grid-template-columns: minmax(110px, 0.9fr) repeat(3, minmax(0, 1fr));
+  align-items: end;
+}
+
+.polish-grid label,
+.polish-grid input {
+  min-width: 0;
+}
+
+.polish-grid input {
+  width: 100%;
+}
+
+.polish-toggle {
+  min-height: 42px;
 }
 
 .chip-editor {
@@ -858,7 +877,8 @@ dialog::backdrop {
     justify-content: stretch;
   }
 
-  .trim-grid {
+  .trim-grid,
+  .polish-grid {
     grid-template-columns: 1fr;
   }
 

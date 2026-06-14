@@ -193,6 +193,24 @@
             <input id="edit-trim-end" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Full">
           </label>
         </div>
+        <div class="polish-grid" aria-label="Playback polish">
+          <label class="checkbox-row polish-toggle">
+            <input id="edit-normalize" type="checkbox">
+            Normalize
+          </label>
+          <label>
+            Gain %
+            <input id="edit-gain" type="number" min="0" max="300" step="1" inputmode="decimal" placeholder="100">
+          </label>
+          <label>
+            Fade in
+            <input id="edit-fade-in" type="number" min="0" max="30" step="0.01" inputmode="decimal" placeholder="0.00">
+          </label>
+          <label>
+            Fade out
+            <input id="edit-fade-out" type="number" min="0" max="30" step="0.01" inputmode="decimal" placeholder="0.00">
+          </label>
+        </div>
         <label class="checkbox-row">
           <input id="edit-favorite" type="checkbox">
           Favorite
