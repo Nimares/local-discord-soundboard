@@ -17,9 +17,7 @@ import {
   readDuration
 } from "./src/audio-analysis.js";
 import {
-  applyTrimValues,
   cleanFileName,
-  clampNumber,
   getTrimRange,
   guessMimeType,
   isAudioFile,
@@ -29,9 +27,6 @@ import {
   normalizeTags,
   normalizeTrimRange,
   normalizeVolume,
-  normalizeWaveform,
-  safeNumber,
-  safePositiveNumber,
   uniqueName
 } from "./src/clip-utils.js";
 import {
@@ -39,6 +34,7 @@ import {
   putSound,
   removeSound
 } from "./src/storage.js";
+import { normalizeSoundRecord } from "./src/sound-record.js";
 
 const state = {
   sounds: [],
@@ -120,7 +116,7 @@ init().catch((error) => {
 });
 
 async function init() {
-  state.sounds = await getAllSounds();
+  state.sounds = (await getAllSounds()).map(normalizeSoundRecord);
   bindEvents();
   await hydrateDurations();
   render();
@@ -396,29 +392,28 @@ async function restoreSoundFromBackup(entry, { existingIds, existingNames, usedS
   const name = uniqueName(baseName, existingNames);
   const id = uniqueBackupId(entry.id, existingIds);
   const type = typeof entry.type === "string" && entry.type ? entry.type : blob.type || guessMimeType(rawFileName);
-  const sound = {
+  const sound = normalizeSoundRecord({
     id,
     name,
     fileName: rawFileName,
     type,
-    size: blob.size || safeNumber(entry.size, 0),
+    size: blob.size || entry.size,
     blob,
-    tags: normalizeTags(Array.isArray(entry.tags) ? entry.tags : []),
-    favorite: Boolean(entry.favorite),
-    volume: normalizeVolume(entry.volume),
+    tags: entry.tags,
+    favorite: entry.favorite,
+    volume: entry.volume,
     shortcut: restoreShortcut(entry.shortcut, usedShortcuts),
-    createdAt: safePositiveNumber(entry.createdAt, Date.now()),
-    duration: safePositiveNumber(entry.duration, null),
-    trimStart: 0,
-    trimEnd: null,
-    normalize: Boolean(entry.normalize),
-    gain: normalizeGain(entry.gain),
-    fadeIn: normalizeFade(entry.fadeIn),
-    fadeOut: normalizeFade(entry.fadeOut),
-    peakAmplitude: normalizePeakAmplitude(entry.peakAmplitude),
-    waveform: normalizeWaveform(entry.waveform)
-  };
-  applyTrimValues(sound, safeNumber(entry.trimStart, 0), safePositiveNumber(entry.trimEnd, null));
+    createdAt: entry.createdAt,
+    duration: entry.duration,
+    trimStart: entry.trimStart,
+    trimEnd: entry.trimEnd,
+    normalize: entry.normalize,
+    gain: entry.gain,
+    fadeIn: entry.fadeIn,
+    fadeOut: entry.fadeOut,
+    peakAmplitude: entry.peakAmplitude,
+    waveform: entry.waveform
+  });
   if (sound.normalize && !sound.peakAmplitude) {
     sound.peakAmplitude = await measurePeakAmplitude(blob).catch(() => DEFAULT_AUDIO_POLISH.peakAmplitude);
   }
@@ -520,7 +515,7 @@ async function importFiles(files) {
   const existingNames = new Set(state.sounds.map((sound) => sound.name.toLowerCase()));
   const created = [];
   for (const file of audioFiles) {
-    const sound = {
+    const sound = normalizeSoundRecord({
       id: crypto.randomUUID(),
       name: uniqueName(cleanFileName(file.name), existingNames),
       fileName: file.name,
@@ -541,7 +536,7 @@ async function importFiles(files) {
       fadeOut: DEFAULT_AUDIO_POLISH.fadeOut,
       peakAmplitude: DEFAULT_AUDIO_POLISH.peakAmplitude,
       waveform: []
-    };
+    });
     sound.duration = await readDuration(file).catch(() => null);
     const analysis = await analyzeAudio(file).catch(() => null);
     if (analysis) {
