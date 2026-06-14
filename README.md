@@ -41,13 +41,18 @@ For Discord use, route the browser or future desktop app output into a virtual m
 
 ## Roadmap
 
-1. Package as a desktop app with Tauri or Electron.
-2. Add global hotkeys that work while Discord is focused.
-3. Add output-device selection and routing controls.
-4. Optional: add Discord bot mode for server-side voice-channel playback.
+1. Keep refining the core browser clip editing and playback workflow before desktop packaging.
+2. Package as a desktop app with Tauri or Electron once the core workflow feels solid.
+3. Add global hotkeys that work while Discord is focused.
+4. Add output-device selection and routing controls.
+5. Optional: add Discord bot mode for server-side voice-channel playback.
 
 ## Architecture Notes
 
 The prototype uses plain HTML, CSS, and JavaScript so the first user-facing workflow is usable without dependency setup. Sound metadata and blobs are stored in IndexedDB under the `local-sound-board` database.
 
 The natural native path from here is Tauri + React + TypeScript with a Rust audio layer for device routing and global shortcut registration. If Discord bot playback becomes the primary goal, a separate service using either TypeScript with `discord.js` or Elixir Phoenix like Soundbored is a better fit.
+
+The main near-term architectural risk is the size of `app.js`. If another two or three feature chunks land, plan a small modular split before major desktop work.
+
+Discord usability remains the product constraint that should drive prioritization. Browser playback is enough to demo the board, but global hotkeys and clean input-device routing require a desktop or native layer.
