@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Sound Board icon</title>
+  <desc id="desc">Rounded square soundboard icon with waveform bars and SB letters.</desc>
+  <rect width="512" height="512" rx="96" fill="#101215"/>
+  <path fill="#38bdf8" d="M118 303h32v-94h-32zm61 48h32V161h-32zm61-73h32v-69h-32zm61 49h32V185h-32zm61-73h32v-46h-32z"/>
+  <text x="256" y="422" fill="#f5f6f8" font-family="Arial, Helvetica, sans-serif" font-size="82" font-weight="800" letter-spacing="0" text-anchor="middle">SB</text>
+</svg>

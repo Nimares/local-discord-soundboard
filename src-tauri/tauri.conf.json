@@ -26,6 +26,10 @@
   },
   "bundle": {
     "active": false,
-    "targets": ["dmg", "msi"]
+    "targets": ["dmg", "msi"],
+    "shortDescription": "Local soundboard for Discord and online chats",
+    "longDescription": "A local-first desktop soundboard for Discord and online chat sessions, with portable JSON library backups and no cloud account.",
+    "category": "Music",
+    "icon": ["icons/icon.svg"]
   }
 }
