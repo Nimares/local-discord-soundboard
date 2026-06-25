@@ -29,6 +29,8 @@ Then open `http://127.0.0.1:4173/` in a modern Chromium-based browser.
 
 Before desktop packaging or release-candidate work, run the browser checklist in [QA.md](QA.md).
 
+Desktop packaging notes, Tauri commands, and browser/desktop backup compatibility are tracked in [DESKTOP.md](DESKTOP.md).
+
 ## Library Backups
 
 Use the Library panel to export a JSON backup containing sound metadata and embedded audio data. Importing a backup merges sounds into the current browser library, preserving tags, favorites, volume, trim points, playback polish settings, and shortcuts when possible while avoiding duplicate names and shortcut conflicts.
