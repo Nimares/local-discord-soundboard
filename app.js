@@ -39,6 +39,12 @@ import {
   loadDesktopSettings,
   saveDesktopSettings
 } from "./src/desktop-settings.js";
+import {
+  describeGlobalHotkeys,
+  isGlobalHotkeyAvailable,
+  registerGlobalClipHotkeys,
+  unregisterGlobalClipHotkeys
+} from "./src/global-hotkeys.js";
 
 const state = {
   sounds: [],
@@ -54,6 +60,7 @@ const state = {
   importTags: [],
   bulkTags: [],
   desktopSettings: loadDesktopSettings(),
+  globalHotkeysRegistered: 0,
   toastTimer: null
 };
 
@@ -129,6 +136,7 @@ async function init() {
   state.sounds = (await getAllSounds()).map(normalizeSoundRecord);
   bindEvents();
   await hydrateDurations();
+  await syncGlobalHotkeys();
   render();
 }
 
@@ -273,17 +281,47 @@ function bindEvents() {
 function syncDesktopSettingsControls() {
   els.globalHotkeysToggle.checked = state.desktopSettings.globalHotkeysEnabled;
   els.outputDeviceSelect.value = state.desktopSettings.audioOutputDeviceId;
-  els.globalHotkeysStatus.textContent = state.desktopSettings.globalHotkeysEnabled
-    ? "Global hotkeys will be registered in the desktop app."
-    : "Available in the desktop app.";
+  if (!isGlobalHotkeyAvailable()) {
+    els.globalHotkeysStatus.textContent = "Available in the desktop app.";
+  } else if (state.desktopSettings.globalHotkeysEnabled) {
+    els.globalHotkeysStatus.textContent = state.globalHotkeysRegistered
+      ? `${state.globalHotkeysRegistered} desktop hotkey${state.globalHotkeysRegistered === 1 ? "" : "s"} active. ${describeGlobalHotkeys()}`
+      : "No clip shortcuts are ready for desktop hotkeys.";
+  } else {
+    els.globalHotkeysStatus.textContent = `Disabled. ${describeGlobalHotkeys()}`;
+  }
 }
 
-function updateDesktopSettings(nextSettings) {
+async function updateDesktopSettings(nextSettings) {
   state.desktopSettings = saveDesktopSettings({
     ...state.desktopSettings,
     ...nextSettings
   });
+  await syncGlobalHotkeys();
   syncDesktopSettingsControls();
+}
+
+async function syncGlobalHotkeys() {
+  if (!state.desktopSettings.globalHotkeysEnabled) {
+    await unregisterGlobalClipHotkeys().catch((error) => console.warn("Could not clear global hotkeys", error));
+    state.globalHotkeysRegistered = 0;
+    return;
+  }
+
+  const result = await registerGlobalClipHotkeys({
+    sounds: state.sounds,
+    playSound,
+    stopAllSounds
+  }).catch((error) => {
+    console.warn("Could not register global hotkeys", error);
+    showToast("Could not register desktop hotkeys.");
+    return { registered: 0, unavailable: false };
+  });
+
+  state.globalHotkeysRegistered = result.registered;
+  if (result.unavailable) {
+    state.globalHotkeysRegistered = 0;
+  }
 }
 
 function syncThemeToggle() {
@@ -400,6 +438,7 @@ async function importLibraryBackup(file) {
     }
 
     state.sounds = [...restored, ...state.sounds].sort((a, b) => b.createdAt - a.createdAt);
+    await syncGlobalHotkeys();
     render();
     showToast(importSummary(restored.length, skipped));
   } catch (error) {
@@ -586,6 +625,7 @@ async function importFiles(files) {
   }
 
   showToast(`Imported ${created.length} sound${created.length === 1 ? "" : "s"}.`);
+  await syncGlobalHotkeys();
   render();
   openImportOrganizer(created);
 }
@@ -628,6 +668,7 @@ function render() {
   els.soundGrid.hidden = state.sounds.length === 0;
   renderTags();
   renderTagSuggestions();
+  syncDesktopSettingsControls();
   updateStats();
   updateBulkActions(visibleSounds);
 }
@@ -851,6 +892,7 @@ async function deleteSelectedSounds() {
   }
   state.sounds = state.sounds.filter((sound) => !state.selectedIds.has(sound.id));
   state.selectedIds.clear();
+  await syncGlobalHotkeys();
   render();
   showToast(`Deleted ${selectedSounds.length} selected clip${selectedSounds.length === 1 ? "" : "s"}.`);
 }
@@ -1135,6 +1177,7 @@ async function saveEdit() {
   }
   sound.favorite = els.editFavorite.checked;
   await putSound(sound);
+  await syncGlobalHotkeys();
   els.dialog.close();
   render();
 }
@@ -1227,6 +1270,7 @@ async function deleteSound(id) {
   await removeSound(id);
   state.sounds = state.sounds.filter((item) => item.id !== id);
   state.selectedIds.delete(id);
+  await syncGlobalHotkeys();
   showToast(`Deleted ${sound.name}.`);
   render();
 }

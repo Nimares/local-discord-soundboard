@@ -13,6 +13,10 @@ import {
   normalizeDesktopSettings,
   saveDesktopSettings
 } from "../src/desktop-settings.js";
+import {
+  isGlobalHotkeyAvailable,
+  shortcutForClipKey
+} from "../src/global-hotkeys.js";
 import { normalizeSoundRecord } from "../src/sound-record.js";
 
 assert.deepEqual(normalizeTags(["Alert, funny", "ALERT", "  ", "music"]), ["alert", "funny", "music"]);
@@ -70,5 +74,10 @@ assert.deepEqual(loadDesktopSettings(storage), {
   globalHotkeysEnabled: true,
   audioOutputDeviceId: "speaker-1"
 });
+
+assert.equal(shortcutForClipKey("a"), "CommandOrControl+Alt+A");
+assert.equal(shortcutForClipKey(""), "");
+assert.equal(isGlobalHotkeyAvailable({}), false);
+assert.equal(isGlobalHotkeyAvailable({ __TAURI__: { globalShortcut: {} } }), true);
 
 console.log("clip utility tests passed");

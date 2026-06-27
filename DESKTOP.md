@@ -40,8 +40,15 @@ npm run desktop:build
 - Machine-specific desktop settings, such as future hotkey or output-device settings, must stay out of library backups.
 - The original audio blobs remain unchanged; trims, gain, normalization, and fades are playback metadata.
 
+## Global Hotkeys
+
+- Global clip hotkeys are available only in the Tauri desktop app.
+- Desktop hotkeys use `Ctrl/Cmd+Alt` plus the clip shortcut key.
+- Stop All uses `Ctrl/Cmd+Alt+Escape`.
+- The browser still uses the plain one-key shortcuts while the page is focused.
+
 ## Current Limitations
 
 - Bundle signing, notarization, and installer polish are not configured yet.
-- Native global hotkeys and output-device routing are intentionally deferred to the next sprint.
+- Output-device routing is intentionally limited to browser/WebView support until the routing sprint is complete.
 - The checked-in SVG icon is a placeholder; production bundles should use generated `.icns` and `.ico` assets.
