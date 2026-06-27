@@ -35,6 +35,10 @@ import {
   removeSound
 } from "./src/storage.js";
 import { normalizeSoundRecord } from "./src/sound-record.js";
+import {
+  loadDesktopSettings,
+  saveDesktopSettings
+} from "./src/desktop-settings.js";
 
 const state = {
   sounds: [],
@@ -49,6 +53,7 @@ const state = {
   importBatchIds: [],
   importTags: [],
   bulkTags: [],
+  desktopSettings: loadDesktopSettings(),
   toastTimer: null
 };
 
@@ -76,6 +81,11 @@ const els = {
   deleteSelected: document.querySelector("#delete-selected"),
   stopAll: document.querySelector("#stop-all"),
   playRandom: document.querySelector("#play-random"),
+  globalHotkeysToggle: document.querySelector("#global-hotkeys-toggle"),
+  globalHotkeysStatus: document.querySelector("#global-hotkeys-status"),
+  outputDeviceSelect: document.querySelector("#output-device-select"),
+  refreshOutputDevices: document.querySelector("#refresh-output-devices"),
+  outputDeviceStatus: document.querySelector("#output-device-status"),
   soundCount: document.querySelector("#sound-count"),
   loadedStat: document.querySelector("#loaded-stat"),
   playingStat: document.querySelector("#playing-stat"),
@@ -124,8 +134,18 @@ async function init() {
 
 function bindEvents() {
   syncThemeToggle();
+  syncDesktopSettingsControls();
   els.themeToggle.addEventListener("change", () => {
     setTheme(els.themeToggle.checked ? "light" : "dark");
+  });
+  els.globalHotkeysToggle.addEventListener("change", () => {
+    updateDesktopSettings({ globalHotkeysEnabled: els.globalHotkeysToggle.checked });
+  });
+  els.outputDeviceSelect.addEventListener("change", () => {
+    updateDesktopSettings({ audioOutputDeviceId: els.outputDeviceSelect.value });
+  });
+  els.refreshOutputDevices.addEventListener("click", () => {
+    showToast("Output device refresh will be enabled in the desktop routing chunk.");
   });
 
   els.fileInput.addEventListener("change", async (event) => {
@@ -248,6 +268,22 @@ function bindEvents() {
       playSound(sound.id);
     }
   });
+}
+
+function syncDesktopSettingsControls() {
+  els.globalHotkeysToggle.checked = state.desktopSettings.globalHotkeysEnabled;
+  els.outputDeviceSelect.value = state.desktopSettings.audioOutputDeviceId;
+  els.globalHotkeysStatus.textContent = state.desktopSettings.globalHotkeysEnabled
+    ? "Global hotkeys will be registered in the desktop app."
+    : "Available in the desktop app.";
+}
+
+function updateDesktopSettings(nextSettings) {
+  state.desktopSettings = saveDesktopSettings({
+    ...state.desktopSettings,
+    ...nextSettings
+  });
+  syncDesktopSettingsControls();
 }
 
 function syncThemeToggle() {

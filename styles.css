@@ -282,6 +282,41 @@ button {
   line-height: 1.5;
 }
 
+.desktop-settings {
+  display: grid;
+  gap: 10px;
+}
+
+.desktop-settings label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.desktop-settings select {
+  width: 100%;
+}
+
+.settings-toggle {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.settings-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .stats-panel dl {
   display: grid;
   gap: 12px;

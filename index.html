@@ -65,6 +65,27 @@
           </div>
         </section>
 
+        <section class="panel desktop-panel" aria-labelledby="desktop-title">
+          <div class="panel-heading">
+            <h2 id="desktop-title">Desktop</h2>
+          </div>
+          <div class="desktop-settings">
+            <label class="settings-toggle">
+              <input id="global-hotkeys-toggle" type="checkbox">
+              <span>Global hotkeys</span>
+            </label>
+            <p class="settings-copy" id="global-hotkeys-status">Available in the desktop app.</p>
+            <label>
+              Output device
+              <select id="output-device-select">
+                <option value="">System default</option>
+              </select>
+            </label>
+            <button id="refresh-output-devices" class="secondary-btn" type="button">Refresh Devices</button>
+            <p class="settings-copy" id="output-device-status">Browser support depends on the platform.</p>
+          </div>
+        </section>
+
         <section class="panel stats-panel" aria-labelledby="stats-title">
           <div class="panel-heading">
             <h2 id="stats-title">Session</h2>

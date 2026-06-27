@@ -8,6 +8,11 @@ import {
   normalizeVolume,
   uniqueName
 } from "../src/clip-utils.js";
+import {
+  loadDesktopSettings,
+  normalizeDesktopSettings,
+  saveDesktopSettings
+} from "../src/desktop-settings.js";
 import { normalizeSoundRecord } from "../src/sound-record.js";
 
 assert.deepEqual(normalizeTags(["Alert, funny", "ALERT", "  ", "music"]), ["alert", "funny", "music"]);
@@ -46,5 +51,24 @@ assert.equal(restored.volume, 150);
 assert.equal(restored.gain, 0);
 assert.equal(restored.fadeIn, 30);
 assert.deepEqual({ start: restored.trimStart, end: restored.trimEnd }, { start: 1, end: null });
+
+assert.deepEqual(normalizeDesktopSettings({
+  globalHotkeysEnabled: 1,
+  audioOutputDeviceId: 42
+}), {
+  globalHotkeysEnabled: true,
+  audioOutputDeviceId: ""
+});
+
+const memoryStorage = new Map();
+const storage = {
+  getItem: (key) => memoryStorage.get(key) ?? null,
+  setItem: (key, value) => memoryStorage.set(key, value)
+};
+saveDesktopSettings({ globalHotkeysEnabled: true, audioOutputDeviceId: "speaker-1" }, storage);
+assert.deepEqual(loadDesktopSettings(storage), {
+  globalHotkeysEnabled: true,
+  audioOutputDeviceId: "speaker-1"
+});
 
 console.log("clip utility tests passed");
