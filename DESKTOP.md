@@ -47,8 +47,15 @@ npm run desktop:build
 - Stop All uses `Ctrl/Cmd+Alt+Escape`.
 - The browser still uses the plain one-key shortcuts while the page is focused.
 
+## Output Devices
+
+- Output-device selection is best-effort and depends on WebView/browser support for audio output enumeration and `setSinkId`.
+- The selected output device is saved as a desktop setting and is not included in library backups.
+- New clips and active playback attempt to use the selected device when supported.
+- If output selection is unavailable, use system routing with BlackHole on macOS or VB-CABLE on Windows.
+
 ## Current Limitations
 
 - Bundle signing, notarization, and installer polish are not configured yet.
-- Output-device routing is intentionally limited to browser/WebView support until the routing sprint is complete.
+- Output-device routing currently depends on WebView/browser support; deeper native routing remains a future production-hardening task.
 - The checked-in SVG icon is a placeholder; production bundles should use generated `.icns` and `.ico` assets.

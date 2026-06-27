@@ -45,6 +45,12 @@ import {
   registerGlobalClipHotkeys,
   unregisterGlobalClipHotkeys
 } from "./src/global-hotkeys.js";
+import {
+  applyAudioOutputToContext,
+  applyAudioOutputToElement,
+  canSelectAudioOutput,
+  listAudioOutputDevices
+} from "./src/audio-output.js";
 
 const state = {
   sounds: [],
@@ -61,6 +67,8 @@ const state = {
   bulkTags: [],
   desktopSettings: loadDesktopSettings(),
   globalHotkeysRegistered: 0,
+  outputDevices: [],
+  outputDeviceAvailable: false,
   toastTimer: null
 };
 
@@ -136,6 +144,7 @@ async function init() {
   state.sounds = (await getAllSounds()).map(normalizeSoundRecord);
   bindEvents();
   await hydrateDurations();
+  await refreshOutputDevices({ silent: true });
   await syncGlobalHotkeys();
   render();
 }
@@ -151,9 +160,10 @@ function bindEvents() {
   });
   els.outputDeviceSelect.addEventListener("change", () => {
     updateDesktopSettings({ audioOutputDeviceId: els.outputDeviceSelect.value });
+    applySelectedOutputDeviceToActivePlayback();
   });
-  els.refreshOutputDevices.addEventListener("click", () => {
-    showToast("Output device refresh will be enabled in the desktop routing chunk.");
+  els.refreshOutputDevices.addEventListener("click", async () => {
+    await refreshOutputDevices();
   });
 
   els.fileInput.addEventListener("change", async (event) => {
@@ -280,6 +290,7 @@ function bindEvents() {
 
 function syncDesktopSettingsControls() {
   els.globalHotkeysToggle.checked = state.desktopSettings.globalHotkeysEnabled;
+  renderOutputDeviceOptions();
   els.outputDeviceSelect.value = state.desktopSettings.audioOutputDeviceId;
   if (!isGlobalHotkeyAvailable()) {
     els.globalHotkeysStatus.textContent = "Available in the desktop app.";
@@ -290,6 +301,13 @@ function syncDesktopSettingsControls() {
   } else {
     els.globalHotkeysStatus.textContent = `Disabled. ${describeGlobalHotkeys()}`;
   }
+  if (!state.outputDeviceAvailable) {
+    els.outputDeviceStatus.textContent = "Output selection is unavailable in this browser/WebView. Use BlackHole, VB-CABLE, or system routing.";
+  } else if (state.desktopSettings.audioOutputDeviceId) {
+    els.outputDeviceStatus.textContent = "Selected output will be used for new clips and active playback when supported.";
+  } else {
+    els.outputDeviceStatus.textContent = "Using the system default output device.";
+  }
 }
 
 async function updateDesktopSettings(nextSettings) {
@@ -299,6 +317,55 @@ async function updateDesktopSettings(nextSettings) {
   });
   await syncGlobalHotkeys();
   syncDesktopSettingsControls();
+}
+
+async function refreshOutputDevices({ silent = false } = {}) {
+  try {
+    const result = await listAudioOutputDevices();
+    state.outputDevices = result.devices;
+    state.outputDeviceAvailable = !result.unavailable && canSelectAudioOutput();
+    if (state.desktopSettings.audioOutputDeviceId && !state.outputDevices.some((device) => device.deviceId === state.desktopSettings.audioOutputDeviceId)) {
+      state.desktopSettings = saveDesktopSettings({
+        ...state.desktopSettings,
+        audioOutputDeviceId: ""
+      });
+    }
+    syncDesktopSettingsControls();
+    if (!silent) {
+      showToast(state.outputDeviceAvailable ? "Output devices refreshed." : "Output device selection is unavailable here.");
+    }
+  } catch (error) {
+    console.warn("Could not refresh output devices", error);
+    state.outputDevices = [];
+    state.outputDeviceAvailable = false;
+    syncDesktopSettingsControls();
+    if (!silent) showToast("Could not read output devices.");
+  }
+}
+
+function renderOutputDeviceOptions() {
+  const selected = state.desktopSettings.audioOutputDeviceId;
+  const options = [new Option("System default", "")];
+  for (const device of state.outputDevices) {
+    options.push(new Option(device.label, device.deviceId));
+  }
+  if (selected && !state.outputDevices.some((device) => device.deviceId === selected)) {
+    options.push(new Option("Unavailable device", selected));
+  }
+  els.outputDeviceSelect.replaceChildren(...options);
+}
+
+async function applySelectedOutputDeviceToActivePlayback() {
+  const entries = Array.from(state.playing.values()).flat();
+  await Promise.all(entries.map(applyOutputDeviceToEntry));
+}
+
+async function applyOutputDeviceToEntry(entry) {
+  const deviceId = state.desktopSettings.audioOutputDeviceId;
+  await Promise.all([
+    applyAudioOutputToElement(entry.audio, deviceId),
+    applyAudioOutputToContext(entry.context, deviceId)
+  ]);
 }
 
 async function syncGlobalHotkeys() {
@@ -944,10 +1011,13 @@ function playSound(id) {
     seekAudio(audio, trim.start);
   }
   setInitialFadeEnvelope(entry, polish);
-  startPlayback(entry, sound, polish, trim).catch(() => {
-    finishPlayback(id, audio, url);
-    showToast("Playback was blocked. Click the clip again.");
-  });
+  applyOutputDeviceToEntry(entry)
+    .catch((error) => console.warn("Could not apply output device", error))
+    .then(() => startPlayback(entry, sound, polish, trim))
+    .catch(() => {
+      finishPlayback(id, audio, url);
+      showToast("Playback was blocked. Click the clip again.");
+    });
   render();
 }
 

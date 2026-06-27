@@ -14,6 +14,12 @@ import {
   saveDesktopSettings
 } from "../src/desktop-settings.js";
 import {
+  applyAudioOutputToContext,
+  applyAudioOutputToElement,
+  canSelectAudioOutput,
+  listAudioOutputDevices
+} from "../src/audio-output.js";
+import {
   isGlobalHotkeyAvailable,
   shortcutForClipKey
 } from "../src/global-hotkeys.js";
@@ -79,5 +85,31 @@ assert.equal(shortcutForClipKey("a"), "CommandOrControl+Alt+A");
 assert.equal(shortcutForClipKey(""), "");
 assert.equal(isGlobalHotkeyAvailable({}), false);
 assert.equal(isGlobalHotkeyAvailable({ __TAURI__: { globalShortcut: {} } }), true);
+assert.equal(canSelectAudioOutput({ HTMLMediaElement: { prototype: { setSinkId: () => {} } } }), true);
+assert.deepEqual(await listAudioOutputDevices({
+  enumerateDevices: async () => [
+    { kind: "audioinput", deviceId: "mic", label: "Mic" },
+    { kind: "audiooutput", deviceId: "speaker", label: "Speaker" }
+  ]
+}), {
+  devices: [{ deviceId: "speaker", label: "Speaker" }],
+  unavailable: false
+});
+
+let elementSink = "";
+assert.equal(await applyAudioOutputToElement({
+  setSinkId: async (deviceId) => {
+    elementSink = deviceId;
+  }
+}, "speaker"), true);
+assert.equal(elementSink, "speaker");
+
+let contextSink = "";
+assert.equal(await applyAudioOutputToContext({
+  setSinkId: async (deviceId) => {
+    contextSink = deviceId;
+  }
+}, "speaker"), true);
+assert.equal(contextSink, "speaker");
 
 console.log("clip utility tests passed");
