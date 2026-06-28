@@ -165,12 +165,15 @@ function bindEvents() {
   els.themeToggle.addEventListener("change", () => {
     setTheme(els.themeToggle.checked ? "light" : "dark");
   });
-  els.globalHotkeysToggle.addEventListener("change", () => {
-    updateDesktopSettings({ globalHotkeysEnabled: els.globalHotkeysToggle.checked });
+  els.globalHotkeysToggle.addEventListener("change", async () => {
+    await updateDesktopSettings({ globalHotkeysEnabled: els.globalHotkeysToggle.checked });
   });
-  els.outputDeviceSelect.addEventListener("change", () => {
-    updateDesktopSettings({ audioOutputDeviceId: els.outputDeviceSelect.value });
-    applySelectedOutputDeviceToActivePlayback();
+  els.outputDeviceSelect.addEventListener("change", async () => {
+    await updateDesktopSettings({ audioOutputDeviceId: els.outputDeviceSelect.value });
+    const applied = await applySelectedOutputDeviceToActivePlayback();
+    if (!applied) {
+      showToast("Could not move active playback to that output.");
+    }
   });
   els.refreshOutputDevices.addEventListener("click", async () => {
     await refreshOutputDevices();
@@ -367,15 +370,19 @@ function renderOutputDeviceOptions() {
 
 async function applySelectedOutputDeviceToActivePlayback() {
   const entries = Array.from(state.playing.values()).flat();
-  await Promise.all(entries.map(applyOutputDeviceToEntry));
+  if (!entries.length) return true;
+  const results = await Promise.all(entries.map(applyOutputDeviceToEntry));
+  return results.every(Boolean);
 }
 
 async function applyOutputDeviceToEntry(entry) {
   const deviceId = state.desktopSettings.audioOutputDeviceId;
-  await Promise.all([
+  if (!deviceId) return true;
+  const results = await Promise.all([
     applyAudioOutputToElement(entry.audio, deviceId),
     applyAudioOutputToContext(entry.context, deviceId)
   ]);
+  return results.some(Boolean);
 }
 
 async function syncGlobalHotkeys() {

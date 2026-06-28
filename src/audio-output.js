@@ -24,12 +24,22 @@ export async function listAudioOutputDevices(mediaDevices = navigator.mediaDevic
 
 export async function applyAudioOutputToElement(audio, deviceId) {
   if (!deviceId || typeof audio?.setSinkId !== "function") return false;
-  await audio.setSinkId(deviceId);
-  return true;
+  try {
+    await audio.setSinkId(deviceId);
+    return true;
+  } catch (error) {
+    console.warn("Could not apply audio output to media element", error);
+    return false;
+  }
 }
 
 export async function applyAudioOutputToContext(context, deviceId) {
   if (!deviceId || typeof context?.setSinkId !== "function") return false;
-  await context.setSinkId(deviceId);
-  return true;
+  try {
+    await context.setSinkId(deviceId);
+    return true;
+  } catch (error) {
+    console.warn("Could not apply audio output to audio context", error);
+    return false;
+  }
 }

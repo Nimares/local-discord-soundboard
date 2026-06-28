@@ -88,6 +88,32 @@ assert.deepEqual(loadDesktopSettings(storage), {
   audioOutputDeviceId: "speaker-1"
 });
 
+const originalWarn = console.warn;
+console.warn = () => {};
+try {
+  assert.deepEqual(saveDesktopSettings({
+    globalHotkeysEnabled: true,
+    audioOutputDeviceId: "speaker-2"
+  }, {
+    setItem: () => {
+      throw new Error("storage blocked");
+    }
+  }), {
+    globalHotkeysEnabled: true,
+    audioOutputDeviceId: "speaker-2"
+  });
+  assert.deepEqual(loadDesktopSettings({
+    getItem: () => {
+      throw new Error("storage blocked");
+    }
+  }), {
+    globalHotkeysEnabled: false,
+    audioOutputDeviceId: ""
+  });
+} finally {
+  console.warn = originalWarn;
+}
+
 assert.equal(shortcutForClipKey("a"), "CommandOrControl+Alt+A");
 assert.equal(shortcutForClipKey(""), "");
 assert.equal(isGlobalHotkeyAvailable({}), false);
@@ -118,6 +144,22 @@ assert.equal(await applyAudioOutputToContext({
   }
 }, "speaker"), true);
 assert.equal(contextSink, "speaker");
+
+console.warn = () => {};
+try {
+  assert.equal(await applyAudioOutputToElement({
+    setSinkId: async () => {
+      throw new Error("device unavailable");
+    }
+  }, "missing-speaker"), false);
+  assert.equal(await applyAudioOutputToContext({
+    setSinkId: async () => {
+      throw new Error("device unavailable");
+    }
+  }, "missing-speaker"), false);
+} finally {
+  console.warn = originalWarn;
+}
 
 const exportStorage = new Map();
 const exportStorageAdapter = {

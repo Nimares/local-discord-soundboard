@@ -17,7 +17,11 @@ export function loadDesktopSettings(storage = window.localStorage) {
 
 export function saveDesktopSettings(settings, storage = window.localStorage) {
   const normalized = normalizeDesktopSettings(settings);
-  storage.setItem(DESKTOP_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+  try {
+    storage.setItem(DESKTOP_SETTINGS_STORAGE_KEY, JSON.stringify(normalized));
+  } catch (error) {
+    console.warn("Could not save desktop settings", error);
+  }
   return normalized;
 }
 
