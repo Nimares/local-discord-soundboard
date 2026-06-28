@@ -35,7 +35,7 @@ The candidate is not ready for daily use until all MVP gates are complete.
 Run from a clean checkout:
 
 ```bash
-npm install
+npm ci
 npm run check:desktop-prereqs
 npm run verify:release
 ```
@@ -52,7 +52,7 @@ Record the result:
 
 | Command | Platform | Result | Notes |
 | --- | --- | --- | --- |
-| `npm run check:desktop-prereqs` | local dev | Fails strict desktop readiness | Missing local `@tauri-apps/cli`, Rust compiler, and Cargo until `npm install` and Rust setup are complete |
+| `npm run check:desktop-prereqs` | local dev | Fails strict desktop readiness | Local Tauri CLI is installed; Rust compiler and Cargo are still missing |
 | `npm run verify:release` | local dev | Passed | Desktop prerequisite report is non-blocking for browser/static verification |
 | `npm run verify:release:desktop` | macOS | Pending |  |
 | `npm run desktop:build` | macOS | Pending |  |
@@ -138,7 +138,7 @@ Record blockers as they are found. Fix only MVP blockers during the release-cand
 
 | Blocker | Platform | Severity | Resolution |
 | --- | --- | --- | --- |
-| Desktop prerequisites are incomplete on the current local environment | local dev | High | Run `npm install`, install Rust/Cargo, then rerun `npm run check:desktop-prereqs` and `npm run verify:release:desktop` on the desktop build machine |
+| Rust/Cargo are missing on the current local environment | local dev | High | Install Rust/Cargo, then rerun `npm run check:desktop-prereqs` and `npm run verify:release:desktop` on the desktop build machine |
 
 ## Sign-Off
 

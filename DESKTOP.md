@@ -8,10 +8,10 @@ The desktop app uses Tauri v2 around the existing static browser app. The v1 des
 - Rust and Cargo
 - Platform prerequisites from the Tauri v2 setup guide
 
-Install JavaScript dependencies once:
+Install locked JavaScript dependencies once:
 
 ```bash
-npm install
+npm ci
 ```
 
 Run the desktop app in development:

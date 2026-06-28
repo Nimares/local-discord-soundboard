@@ -9,10 +9,10 @@ This project targets personal desktop production first. Builds are local, unsign
 - Tauri v2 platform prerequisites for the target operating system
 - A current JSON library backup exported from the app before upgrading
 
-Install JavaScript dependencies:
+Install locked JavaScript dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
 Run the release verifier:
@@ -54,7 +54,7 @@ Expected artifact type: `.dmg` or app bundle from the Tauri build output.
 Personal install flow:
 
 1. Export a JSON library backup from the previous working build.
-2. Run `npm install`.
+2. Run `npm ci`.
 3. Run `npm run check:desktop-prereqs` and fix any missing required item.
 4. Run `npm run verify:release:desktop`.
 5. Build with `npm run desktop:build`.
@@ -76,7 +76,7 @@ Expected artifact type: `.msi` from the Tauri build output.
 Personal install flow:
 
 1. Export a JSON library backup from the previous working build.
-2. Run `npm install`.
+2. Run `npm ci`.
 3. Run `npm run check:desktop-prereqs` and fix any missing required item.
 4. Run `npm run verify:release:desktop`.
 5. Build with `npm run desktop:build`.

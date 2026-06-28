@@ -9,7 +9,7 @@ Versioned release notes are maintained in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 ## 1. Clean Checkout Verification
 
 ```bash
-npm install
+npm ci
 npm run verify:release
 ```
 
