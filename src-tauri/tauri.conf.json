@@ -17,7 +17,7 @@
         "title": "Sound Board",
         "width": 1180,
         "height": 760,
-        "minWidth": 900,
+        "minWidth": 390,
         "minHeight": 620,
         "resizable": true
       }
@@ -27,7 +27,7 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "targets": ["dmg", "msi"],
     "shortDescription": "Local soundboard for Discord and online chats",
     "longDescription": "A local-first desktop soundboard for Discord and online chat sessions, with portable JSON library backups and no cloud account.",
