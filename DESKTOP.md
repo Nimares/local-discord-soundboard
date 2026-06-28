@@ -32,7 +32,7 @@ Build desktop artifacts:
 npm run desktop:build
 ```
 
-Before cutting a personal release candidate, run the full release checklist in [RELEASE.md](RELEASE.md).
+Before cutting a personal release candidate, run the full release checklist in [RELEASE.md](RELEASE.md) and record the candidate results in [RC_CHECKLIST.md](RC_CHECKLIST.md).
 
 ## Backup Compatibility
 

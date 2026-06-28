@@ -2,13 +2,13 @@
 
 Use this checklist before cutting a personal desktop release candidate.
 
+Record each candidate pass in [RC_CHECKLIST.md](RC_CHECKLIST.md). The release checklist defines the process; the release-candidate checklist records platform-specific results and blockers.
+
 ## 1. Clean Checkout Verification
 
 ```bash
 npm install
-npm run check
-npm test
-npm run build:web
+npm run verify:release
 ```
 
 Confirm the working tree is clean before building desktop artifacts.
@@ -23,6 +23,12 @@ Confirm the working tree is clean before building desktop artifacts.
 ## 3. Desktop Build
 
 Install Rust, Cargo, and the platform prerequisites from the Tauri v2 setup guide before building desktop artifacts.
+
+Desktop verification:
+
+```bash
+npm run verify:release:desktop
+```
 
 Unsigned local build:
 
