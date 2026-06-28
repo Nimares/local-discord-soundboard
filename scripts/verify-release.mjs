@@ -53,6 +53,11 @@ try {
   runStep("Static web build", "npm", ["run", "build:web"]);
   validateJson("Tauri app config", "src-tauri/tauri.conf.json");
   validateJson("Tauri capability config", "src-tauri/capabilities/default.json");
+  runStep(
+    "Desktop prerequisite report",
+    "node",
+    ["scripts/check-desktop-prereqs.mjs", ...(requireDesktop ? ["--strict"] : [])]
+  );
 
   if (!hasCommand("cargo")) {
     reportSkippedDesktopCheck("Cargo is not installed.");
