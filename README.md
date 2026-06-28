@@ -30,6 +30,7 @@ Then open `http://127.0.0.1:4173/` in a modern Chromium-based browser.
 Before desktop packaging or release-candidate work, run the browser checklist in [QA.md](QA.md).
 
 Desktop packaging notes, Tauri commands, and browser/desktop backup compatibility are tracked in [DESKTOP.md](DESKTOP.md).
+Discord routing verification for macOS and Windows is tracked in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 
 ## Library Backups
 
@@ -45,18 +46,18 @@ For Discord use, route the browser or future desktop app output into a virtual m
 
 ## Roadmap
 
-1. Keep refining the core browser clip editing and playback workflow before desktop packaging.
-2. Package as a desktop app with Tauri or Electron once the core workflow feels solid.
-3. Add global hotkeys that work while Discord is focused.
-4. Add output-device selection and routing controls.
-5. Optional: add Discord bot mode for server-side voice-channel playback.
+1. Complete release-candidate QA for the Tauri desktop app on macOS and Windows.
+2. Verify global hotkeys, Stop All, and Discord routing in real Discord sessions.
+3. Harden unsigned local desktop builds and upgrade safety for personal use.
+4. Prepare a versioned personal v1 release with explicit limitations and rollback steps.
+5. Optional after v1: signed installers, richer native audio routing, or Discord bot mode.
 
 ## Architecture Notes
 
 The prototype uses plain HTML, CSS, and JavaScript so the first user-facing workflow is usable without dependency setup. Sound metadata and blobs are stored in IndexedDB under the `local-sound-board` database.
 
-The natural native path from here is Tauri + React + TypeScript with a Rust audio layer for device routing and global shortcut registration. If Discord bot playback becomes the primary goal, a separate service using either TypeScript with `discord.js` or Elixir Phoenix like Soundbored is a better fit.
+The native path is now Tauri around the existing dependency-free app. If Discord bot playback becomes the primary goal, a separate service using either TypeScript with `discord.js` or Elixir Phoenix like Soundbored is a better fit.
 
-The main near-term architectural risk is the size of `app.js`. If another two or three feature chunks land, plan a small modular split before major desktop work.
+The main browser architecture has been split into dependency-free ES modules. Future desktop-specific features should stay behind the Tauri bridge and avoid leaking machine-specific settings into portable library backups.
 
-Discord usability remains the product constraint that should drive prioritization. Browser playback is enough to demo the board, but global hotkeys and clean input-device routing require a desktop or native layer.
+Discord usability remains the product constraint that should drive prioritization. Browser playback is enough to demo the board; daily use depends on the desktop shell, global hotkeys, and a verified platform routing workflow.

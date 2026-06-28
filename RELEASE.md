@@ -52,6 +52,7 @@ Expected current limitations:
 
 ## 4. macOS Checks
 
+- Follow the macOS routing flow in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 - Launch the unsigned app locally.
 - Import a browser-created library backup.
 - Play a clip, Stop All, use Random, and verify volume/trim/gain/fade settings.
@@ -61,6 +62,7 @@ Expected current limitations:
 
 ## 5. Windows Checks
 
+- Follow the Windows routing flow in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 - Launch the unsigned app locally.
 - Import a browser-created library backup.
 - Play a clip, Stop All, use Random, and verify volume/trim/gain/fade settings.

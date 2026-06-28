@@ -55,6 +55,7 @@ Before cutting a personal release candidate, run the full release checklist in [
 - The selected output device is saved as a desktop setting and is not included in library backups.
 - New clips and active playback attempt to use the selected device when supported.
 - If output selection is unavailable, use system routing with BlackHole on macOS or VB-CABLE on Windows.
+- Release-candidate routing checks are documented in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 
 ## Current Limitations
 

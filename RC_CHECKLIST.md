@@ -114,6 +114,8 @@ Required checks on macOS and Windows:
 
 ## Discord Routing Smoke
 
+Use [DISCORD_ROUTING.md](DISCORD_ROUTING.md) for the platform-specific routing procedure.
+
 Required checks:
 
 - macOS: route app audio through BlackHole and confirm Discord receives it.
