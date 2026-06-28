@@ -7,7 +7,11 @@ await rm(outputDir, { force: true, recursive: true });
 await mkdir(outputDir, { recursive: true });
 
 for (const path of ["index.html", "styles.css", "app.js", "src"]) {
-  await cp(new URL(path, projectRoot), new URL(path, outputDir), { recursive: true });
+  await cp(new URL(path, projectRoot), new URL(path, outputDir), {
+    errorOnExist: false,
+    force: true,
+    recursive: true
+  });
 }
 
 console.log("Built static web assets in dist/");
