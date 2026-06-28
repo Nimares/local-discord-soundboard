@@ -143,10 +143,15 @@ init().catch((error) => {
 async function init() {
   state.sounds = (await getAllSounds()).map(normalizeSoundRecord);
   bindEvents();
-  await hydrateDurations();
+  const recovery = await hydrateDurations();
   await refreshOutputDevices({ silent: true });
   await syncGlobalHotkeys();
   render();
+  if (recovery.missingAudio > 0) {
+    showToast(`${recovery.missingAudio} clip${recovery.missingAudio === 1 ? "" : "s"} need audio reimport.`);
+  } else if (recovery.decodeFailures > 0) {
+    showToast(`${recovery.decodeFailures} clip${recovery.decodeFailures === 1 ? "" : "s"} could not be analyzed.`);
+  }
 }
 
 function bindEvents() {
@@ -411,7 +416,20 @@ async function exportLibrary() {
 
   els.exportLibrary.disabled = true;
   try {
-    const sounds = await Promise.all(state.sounds.map(serializeSoundForBackup));
+    const sounds = [];
+    let skipped = 0;
+    for (const sound of state.sounds) {
+      const serialized = await serializeSoundForBackup(sound).catch((error) => {
+        console.warn("Skipped damaged sound during export", error);
+        skipped += 1;
+        return null;
+      });
+      if (serialized) sounds.push(serialized);
+    }
+    if (!sounds.length) {
+      showToast("No exportable audio found. Reimport missing clips first.");
+      return;
+    }
     const backup = {
       app: "sound-board",
       version: BACKUP_FORMAT_VERSION,
@@ -419,7 +437,9 @@ async function exportLibrary() {
       sounds
     };
     downloadBackup(backup);
-    showToast(`Exported ${sounds.length} sound${sounds.length === 1 ? "" : "s"}.`);
+    showToast(skipped
+      ? `Exported ${sounds.length} sound${sounds.length === 1 ? "" : "s"}, skipped ${skipped} damaged clip${skipped === 1 ? "" : "s"}.`
+      : `Exported ${sounds.length} sound${sounds.length === 1 ? "" : "s"}.`);
   } catch (error) {
     console.error(error);
     showToast("Could not export library.");
@@ -429,6 +449,9 @@ async function exportLibrary() {
 }
 
 async function serializeSoundForBackup(sound) {
+  if (!hasAudioBlob(sound)) {
+    throw new Error("Missing audio blob");
+  }
   return {
     id: sound.id,
     name: sound.name,
@@ -500,7 +523,7 @@ async function importLibraryBackup(file) {
     }
 
     if (!restored.length) {
-      showToast("No valid sounds found in backup.");
+      showToast(skipped ? `No valid sounds found. Skipped ${skipped} invalid backup clip${skipped === 1 ? "" : "s"}.` : "No valid sounds found in backup.");
       return;
     }
 
@@ -647,6 +670,10 @@ function importSummary(importedCount, skippedCount) {
   return skippedCount ? `${imported}, skipped ${skippedCount}.` : `${imported}.`;
 }
 
+function hasAudioBlob(sound) {
+  return sound.blob instanceof Blob && sound.blob.size > 0;
+}
+
 async function importFiles(files) {
   const audioFiles = files.filter(isAudioFile);
   if (!audioFiles.length) {
@@ -656,6 +683,7 @@ async function importFiles(files) {
 
   const existingNames = new Set(state.sounds.map((sound) => sound.name.toLowerCase()));
   const created = [];
+  let analysisFailures = 0;
   for (const file of audioFiles) {
     const sound = normalizeSoundRecord({
       id: crypto.randomUUID(),
@@ -679,11 +707,16 @@ async function importFiles(files) {
       peakAmplitude: DEFAULT_AUDIO_POLISH.peakAmplitude,
       waveform: []
     });
-    sound.duration = await readDuration(file).catch(() => null);
+    sound.duration = await readDuration(file).catch(() => {
+      analysisFailures += 1;
+      return null;
+    });
     const analysis = await analyzeAudio(file).catch(() => null);
     if (analysis) {
       sound.waveform = analysis.waveform;
       sound.peakAmplitude = analysis.peakAmplitude;
+    } else {
+      analysisFailures += 1;
     }
     await putSound(sound);
     state.sounds.unshift(sound);
@@ -691,7 +724,9 @@ async function importFiles(files) {
     created.push(sound);
   }
 
-  showToast(`Imported ${created.length} sound${created.length === 1 ? "" : "s"}.`);
+  showToast(analysisFailures
+    ? `Imported ${created.length} sound${created.length === 1 ? "" : "s"}; ${analysisFailures} analysis step${analysisFailures === 1 ? "" : "s"} failed.`
+    : `Imported ${created.length} sound${created.length === 1 ? "" : "s"}.`);
   await syncGlobalHotkeys();
   render();
   openImportOrganizer(created);
@@ -755,18 +790,22 @@ function renderSoundCard(sound) {
   const volume = fragment.querySelector(".volume-slider");
   const edit = fragment.querySelector(".edit-btn");
   const del = fragment.querySelector(".delete-btn");
+  const unavailable = !hasAudioBlob(sound);
 
   card.dataset.id = sound.id;
   card.classList.toggle("is-playing", state.playing.has(sound.id));
   card.classList.toggle("is-selected", state.selectedIds.has(sound.id));
+  card.classList.toggle("is-unavailable", unavailable);
   selectCheckbox.checked = state.selectedIds.has(sound.id);
   favoriteButton.classList.toggle("is-favorite", sound.favorite);
   favoriteButton.textContent = sound.favorite ? "★" : "☆";
   shortcut.textContent = sound.shortcut ? sound.shortcut.toUpperCase() : "-";
   name.textContent = sound.name;
-  duration.textContent = formatClipDuration(sound);
+  duration.textContent = unavailable ? "Missing audio" : formatClipDuration(sound);
   fileSize.textContent = formatBytes(sound.size);
   volume.value = String(sound.volume ?? 100);
+  playButton.disabled = unavailable;
+  playButton.title = unavailable ? "Reimport this clip from a backup or local audio file." : "";
 
   tagRow.replaceChildren(...sound.tags.map((tag) => {
     const chip = document.createElement("span");
@@ -977,6 +1016,10 @@ function playRandomVisibleSound() {
 function playSound(id) {
   const sound = state.sounds.find((item) => item.id === id);
   if (!sound) return;
+  if (!hasAudioBlob(sound)) {
+    showToast(`${sound.name} is missing its audio data. Reimport the clip.`);
+    return;
+  }
 
   const url = URL.createObjectURL(sound.blob);
   const audio = new Audio(url);
@@ -1353,14 +1396,28 @@ function stopSound(id) {
 }
 
 async function hydrateDurations() {
+  const recovery = {
+    missingAudio: 0,
+    decodeFailures: 0
+  };
   for (const sound of state.sounds) {
+    if (!hasAudioBlob(sound)) {
+      recovery.missingAudio += 1;
+      continue;
+    }
     let changed = false;
     if (!sound.duration) {
-      sound.duration = await readDuration(sound.blob).catch(() => null);
-      changed = true;
+      sound.duration = await readDuration(sound.blob).catch(() => {
+        recovery.decodeFailures += 1;
+        return null;
+      });
+      changed = Boolean(sound.duration);
     }
     if (!sound.waveform?.length) {
-      const analysis = await analyzeAudio(sound.blob).catch(() => null);
+      const analysis = await analyzeAudio(sound.blob).catch(() => {
+        recovery.decodeFailures += 1;
+        return null;
+      });
       if (analysis) {
         sound.waveform = analysis.waveform;
         sound.peakAmplitude = analysis.peakAmplitude;
@@ -1368,11 +1425,15 @@ async function hydrateDurations() {
       }
     }
     if (sound.normalize && !sound.peakAmplitude) {
-      sound.peakAmplitude = await measurePeakAmplitude(sound.blob).catch(() => DEFAULT_AUDIO_POLISH.peakAmplitude);
-      changed = true;
+      sound.peakAmplitude = await measurePeakAmplitude(sound.blob).catch(() => {
+        recovery.decodeFailures += 1;
+        return DEFAULT_AUDIO_POLISH.peakAmplitude;
+      });
+      changed = Boolean(sound.peakAmplitude);
     }
     if (changed) await putSound(sound);
   }
+  return recovery;
 }
 
 function drawWaveform(canvas, values) {

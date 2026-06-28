@@ -560,6 +560,15 @@ button {
   border-color: var(--accent);
 }
 
+.sound-card.is-unavailable {
+  border-color: var(--danger);
+}
+
+.sound-card.is-unavailable .play-btn {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
 .card-topline,
 .clip-meta,
 .card-controls,
