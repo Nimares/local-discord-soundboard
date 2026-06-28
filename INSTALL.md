@@ -9,6 +9,8 @@ This project targets personal desktop production first. Builds are local, unsign
 - Tauri v2 platform prerequisites for the target operating system
 - A current JSON library backup exported from the app before upgrading
 
+Native Rust/Cargo and platform setup details are tracked in [NATIVE_SETUP.md](NATIVE_SETUP.md).
+
 Install locked JavaScript dependencies:
 
 ```bash

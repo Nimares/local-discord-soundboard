@@ -31,6 +31,7 @@ Before desktop packaging or release-candidate work, run the browser checklist in
 
 Desktop packaging notes, Tauri commands, and browser/desktop backup compatibility are tracked in [DESKTOP.md](DESKTOP.md).
 Unsigned desktop install and upgrade guidance is tracked in [INSTALL.md](INSTALL.md).
+Native desktop build-machine setup is tracked in [NATIVE_SETUP.md](NATIVE_SETUP.md).
 Discord routing verification for macOS and Windows is tracked in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 Versioned release notes are tracked in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 

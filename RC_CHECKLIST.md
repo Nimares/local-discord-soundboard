@@ -106,7 +106,7 @@ Required checks:
 
 ## Desktop Smoke
 
-Use [INSTALL.md](INSTALL.md) for unsigned install, upgrade, and rollback procedure.
+Use [NATIVE_SETUP.md](NATIVE_SETUP.md) for build-machine setup and [INSTALL.md](INSTALL.md) for unsigned install, upgrade, and rollback procedure.
 
 Required checks on macOS and Windows:
 

@@ -35,6 +35,7 @@ npm run desktop:build
 Before cutting a personal release candidate, run the full release checklist in [RELEASE.md](RELEASE.md) and record the candidate results in [RC_CHECKLIST.md](RC_CHECKLIST.md).
 
 Unsigned local install and upgrade steps are documented in [INSTALL.md](INSTALL.md).
+Native desktop build-machine setup is documented in [NATIVE_SETUP.md](NATIVE_SETUP.md).
 
 ## Backup Compatibility
 

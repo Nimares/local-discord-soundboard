@@ -27,6 +27,7 @@ Confirm the working tree is clean before building desktop artifacts.
 Install Rust, Cargo, and the platform prerequisites from the Tauri v2 setup guide before building desktop artifacts.
 
 Follow [INSTALL.md](INSTALL.md) for unsigned local install, upgrade, and rollback steps.
+Use [NATIVE_SETUP.md](NATIVE_SETUP.md) for macOS and Windows build-machine setup.
 
 Desktop verification:
 
