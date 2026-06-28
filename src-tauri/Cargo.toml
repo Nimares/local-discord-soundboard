@@ -1,6 +1,6 @@
 [package]
 name = "sound-board"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 description = "Local Discord soundboard"
 authors = ["Sound Board"]
 edition = "2021"

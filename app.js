@@ -1,6 +1,7 @@
 "use strict";
 
 import {
+  APP_VERSION,
   BACKUP_FORMAT_VERSION,
   DEFAULT_AUDIO_POLISH,
   DEFAULT_VOLUME_PERCENT,
@@ -85,6 +86,7 @@ const els = {
   libraryInput: document.querySelector("#library-input"),
   themeToggle: document.querySelector("#theme-toggle"),
   themeLabel: document.querySelector("#theme-label"),
+  appVersion: document.querySelector("#app-version"),
   soundGrid: document.querySelector("#sound-grid"),
   emptyState: document.querySelector("#empty-state"),
   searchInput: document.querySelector("#search-input"),
@@ -146,6 +148,7 @@ init().catch((error) => {
 });
 
 async function init() {
+  els.appVersion.textContent = `v${APP_VERSION}`;
   state.sounds = (await getAllSounds()).map(normalizeSoundRecord);
   bindEvents();
   const recovery = await hydrateDurations();

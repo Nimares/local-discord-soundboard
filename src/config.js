@@ -1,4 +1,5 @@
 export const DB_NAME = "local-sound-board";
+export const APP_VERSION = "1.0.0-rc.1";
 export const DB_VERSION = 1;
 export const STORE_NAME = "sounds";
 export const THEME_STORAGE_KEY = "sound-board-theme";
