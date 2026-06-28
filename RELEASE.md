@@ -24,6 +24,8 @@ Confirm the working tree is clean before building desktop artifacts.
 
 Install Rust, Cargo, and the platform prerequisites from the Tauri v2 setup guide before building desktop artifacts.
 
+Follow [INSTALL.md](INSTALL.md) for unsigned local install, upgrade, and rollback steps.
+
 Desktop verification:
 
 ```bash
@@ -75,3 +77,4 @@ Expected current limitations:
 - Keep the latest known-good JSON library backup outside the app data directory.
 - If a desktop build cannot read the existing library, import the JSON backup into the browser app and continue from the browser build.
 - Do not delete old backups until a new release has been used successfully with real clips.
+- Keep the previous known-good desktop artifact until the new build passes a real Discord session.

@@ -34,6 +34,8 @@ npm run desktop:build
 
 Before cutting a personal release candidate, run the full release checklist in [RELEASE.md](RELEASE.md) and record the candidate results in [RC_CHECKLIST.md](RC_CHECKLIST.md).
 
+Unsigned local install and upgrade steps are documented in [INSTALL.md](INSTALL.md).
+
 ## Backup Compatibility
 
 - Browser and desktop builds use the same portable JSON library backup format.
@@ -59,6 +61,6 @@ Before cutting a personal release candidate, run the full release checklist in [
 
 ## Current Limitations
 
-- Bundle signing, notarization, and installer polish are not configured yet.
+- Bundle signing, notarization, and public installer polish are not configured yet.
 - Output-device routing currently depends on WebView/browser support; deeper native routing remains a future production-hardening task.
 - The checked-in SVG icon is a placeholder; production bundles should use generated `.icns` and `.ico` assets.

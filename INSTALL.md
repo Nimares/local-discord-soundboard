@@ -1,0 +1,96 @@
+# Unsigned Desktop Install Guide
+
+This project targets personal desktop production first. Builds are local, unsigned, and not intended for app-store distribution yet.
+
+## Prerequisites
+
+- Node.js and npm
+- Rust and Cargo
+- Tauri v2 platform prerequisites for the target operating system
+- A current JSON library backup exported from the app before upgrading
+
+Install JavaScript dependencies:
+
+```bash
+npm install
+```
+
+Run the release verifier:
+
+```bash
+npm run verify:release
+```
+
+Run the desktop verifier on a machine with Rust and Cargo:
+
+```bash
+npm run verify:release:desktop
+```
+
+Build unsigned desktop artifacts:
+
+```bash
+npm run desktop:build
+```
+
+## macOS Local Install
+
+Expected artifact type: `.dmg` or app bundle from the Tauri build output.
+
+Personal install flow:
+
+1. Export a JSON library backup from the previous working build.
+2. Build with `npm run desktop:build`.
+3. Open the generated `.dmg` or app bundle.
+4. If macOS blocks the unsigned app, use System Settings privacy/security controls to allow the local app.
+5. Launch the app.
+6. Import the JSON backup if the existing desktop library is not present.
+7. Run the macOS checks in [RELEASE.md](RELEASE.md).
+
+Expected limitation:
+
+- The app is unsigned and not notarized, so macOS may warn before first launch.
+
+## Windows Local Install
+
+Expected artifact type: `.msi` from the Tauri build output.
+
+Personal install flow:
+
+1. Export a JSON library backup from the previous working build.
+2. Build with `npm run desktop:build`.
+3. Run the generated installer.
+4. If Windows SmartScreen warns about the unsigned app, allow the local build only if it came from your clean checkout.
+5. Launch the app.
+6. Import the JSON backup if the existing desktop library is not present.
+7. Run the Windows checks in [RELEASE.md](RELEASE.md).
+
+Expected limitation:
+
+- The app is unsigned, so Windows may show SmartScreen warnings.
+
+## Upgrade Safety
+
+Before replacing a daily-use build:
+
+1. Export a fresh JSON library backup.
+2. Keep the backup outside the app data directory.
+3. Keep the previous working desktop artifact until the new build has passed a real Discord session.
+4. Run `npm run verify:release` from the checkout used for the build.
+5. Run `npm run verify:release:desktop` on the target desktop machine.
+6. Launch the new build and confirm the existing library appears.
+7. If the library is missing, import the JSON backup.
+8. Confirm at least one clip preserves audio data, tags, favorite state, volume, shortcut, trim points, gain, normalization, and fades.
+
+Do not delete old backups until the new build has been used successfully with real clips.
+
+## Rollback
+
+If the new build cannot read the existing library or cannot play clips reliably:
+
+1. Quit the new app.
+2. Relaunch the previous known-good app build.
+3. Import the latest JSON backup if needed.
+4. Record the failure in [RC_CHECKLIST.md](RC_CHECKLIST.md).
+
+The portable JSON backup is the recovery path for v1. Desktop-only settings such as output devices and hotkey enablement are machine-specific and are not part of library backups.

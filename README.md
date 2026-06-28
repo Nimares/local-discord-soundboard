@@ -30,6 +30,7 @@ Then open `http://127.0.0.1:4173/` in a modern Chromium-based browser.
 Before desktop packaging or release-candidate work, run the browser checklist in [QA.md](QA.md).
 
 Desktop packaging notes, Tauri commands, and browser/desktop backup compatibility are tracked in [DESKTOP.md](DESKTOP.md).
+Unsigned desktop install and upgrade guidance is tracked in [INSTALL.md](INSTALL.md).
 Discord routing verification for macOS and Windows is tracked in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 
 ## Library Backups

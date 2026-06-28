@@ -25,6 +25,7 @@ The candidate is not ready for daily use until all MVP gates are complete.
 | Global stop-all | Stop All works while Discord is focused | Pending |
 | Routing | Discord receives app audio through BlackHole or VB-CABLE | Pending |
 | Backup safety | Browser and desktop backups round-trip both directions | Pending |
+| Upgrade safety | Fresh backup exists and previous artifact is retained before replacement | Pending |
 | Data safety | Delete/import/export failure paths avoid silent data loss | Pending |
 | Known limitations | User-facing limitations are documented | Pending |
 
@@ -98,6 +99,8 @@ Required checks:
 - Import the backup into a clean browser profile or after deleting local data.
 
 ## Desktop Smoke
+
+Use [INSTALL.md](INSTALL.md) for unsigned install, upgrade, and rollback procedure.
 
 Required checks on macOS and Windows:
 
