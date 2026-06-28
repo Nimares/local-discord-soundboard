@@ -32,6 +32,8 @@ Build desktop artifacts:
 npm run desktop:build
 ```
 
+Before cutting a personal release candidate, run the full release checklist in [RELEASE.md](RELEASE.md).
+
 ## Backup Compatibility
 
 - Browser and desktop builds use the same portable JSON library backup format.

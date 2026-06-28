@@ -1,0 +1,69 @@
+# Personal Release Checklist
+
+Use this checklist before cutting a personal desktop release candidate.
+
+## 1. Clean Checkout Verification
+
+```bash
+npm install
+npm run check
+npm test
+npm run build:web
+```
+
+Confirm the working tree is clean before building desktop artifacts.
+
+## 2. Browser Data Safety
+
+- Run the browser QA checklist in [QA.md](QA.md).
+- Export a JSON backup from the browser app.
+- Import that backup into a clean browser profile.
+- Confirm at least one edited clip preserves audio data, tags, favorite state, volume, shortcut, trim points, gain, normalization, and fades.
+
+## 3. Desktop Build
+
+Install Rust, Cargo, and the platform prerequisites from the Tauri v2 setup guide before building desktop artifacts.
+
+Unsigned local build:
+
+```bash
+npm run desktop:build
+```
+
+Development launch:
+
+```bash
+npm run desktop:dev
+```
+
+Expected current limitations:
+
+- Builds are unsigned and not notarized.
+- Store packaging is not configured.
+- The checked-in SVG icon is a placeholder.
+- Native global hotkeys and output-device selection require verification in the Tauri app on each platform.
+- Output-device selection still depends on WebView support for audio output APIs.
+
+## 4. macOS Checks
+
+- Launch the unsigned app locally.
+- Import a browser-created library backup.
+- Play a clip, Stop All, use Random, and verify volume/trim/gain/fade settings.
+- Enable global hotkeys and verify `Cmd+Alt+<clip shortcut>` while Discord is focused.
+- Verify `Cmd+Alt+Escape` stops playback.
+- Route audio through BlackHole or the chosen virtual device.
+
+## 5. Windows Checks
+
+- Launch the unsigned app locally.
+- Import a browser-created library backup.
+- Play a clip, Stop All, use Random, and verify volume/trim/gain/fade settings.
+- Enable global hotkeys and verify `Ctrl+Alt+<clip shortcut>` while Discord is focused.
+- Verify `Ctrl+Alt+Escape` stops playback.
+- Route audio through VB-CABLE or the chosen virtual device.
+
+## 6. Rollback
+
+- Keep the latest known-good JSON library backup outside the app data directory.
+- If a desktop build cannot read the existing library, import the JSON backup into the browser app and continue from the browser build.
+- Do not delete old backups until a new release has been used successfully with real clips.
