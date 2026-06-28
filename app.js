@@ -51,6 +51,11 @@ import {
   canSelectAudioOutput,
   listAudioOutputDevices
 } from "./src/audio-output.js";
+import {
+  buildDeleteConfirmation,
+  markLibraryExported,
+  readLastLibraryExportedAt
+} from "./src/data-safety.js";
 
 const state = {
   sounds: [],
@@ -437,6 +442,7 @@ async function exportLibrary() {
       sounds
     };
     downloadBackup(backup);
+    markLibraryExported();
     showToast(skipped
       ? `Exported ${sounds.length} sound${sounds.length === 1 ? "" : "s"}, skipped ${skipped} damaged clip${skipped === 1 ? "" : "s"}.`
       : `Exported ${sounds.length} sound${sounds.length === 1 ? "" : "s"}.`);
@@ -989,7 +995,10 @@ async function applyBulkTags() {
 async function deleteSelectedSounds() {
   const selectedSounds = getSelectedSounds();
   if (!selectedSounds.length) return;
-  const confirmed = window.confirm(`Delete ${selectedSounds.length} selected clip${selectedSounds.length === 1 ? "" : "s"} from this board?`);
+  const confirmed = window.confirm(buildDeleteConfirmation({
+    count: selectedSounds.length,
+    lastExportedAt: readLastLibraryExportedAt()
+  }));
   if (!confirmed) return;
 
   for (const sound of selectedSounds) {
@@ -1377,7 +1386,10 @@ function renderChipEditor(container, tags) {
 async function deleteSound(id) {
   const sound = state.sounds.find((item) => item.id === id);
   if (!sound) return;
-  const confirmed = window.confirm(`Delete "${sound.name}" from this board?`);
+  const confirmed = window.confirm(buildDeleteConfirmation({
+    name: sound.name,
+    lastExportedAt: readLastLibraryExportedAt()
+  }));
   if (!confirmed) return;
   stopSound(id);
   await removeSound(id);

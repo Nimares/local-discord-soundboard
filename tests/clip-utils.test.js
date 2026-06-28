@@ -14,6 +14,13 @@ import {
   saveDesktopSettings
 } from "../src/desktop-settings.js";
 import {
+  BACKUP_REMINDER_DAYS,
+  buildDeleteConfirmation,
+  markLibraryExported,
+  needsBackupReminder,
+  readLastLibraryExportedAt
+} from "../src/data-safety.js";
+import {
   applyAudioOutputToContext,
   applyAudioOutputToElement,
   canSelectAudioOutput,
@@ -111,5 +118,18 @@ assert.equal(await applyAudioOutputToContext({
   }
 }, "speaker"), true);
 assert.equal(contextSink, "speaker");
+
+const exportStorage = new Map();
+const exportStorageAdapter = {
+  getItem: (key) => exportStorage.get(key) ?? null,
+  setItem: (key, value) => exportStorage.set(key, value)
+};
+const now = Date.parse("2026-06-28T10:00:00.000Z");
+markLibraryExported(exportStorageAdapter, now);
+assert.equal(readLastLibraryExportedAt(exportStorageAdapter), now);
+assert.equal(needsBackupReminder(now, now + BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000 - 1), false);
+assert.equal(needsBackupReminder(now, now + BACKUP_REMINDER_DAYS * 24 * 60 * 60 * 1000 + 1), true);
+assert.match(buildDeleteConfirmation({ name: "Horn", lastExportedAt: null, now }), /Export Library first/);
+assert.doesNotMatch(buildDeleteConfirmation({ count: 2, lastExportedAt: now, now }), /Export Library first/);
 
 console.log("clip utility tests passed");
