@@ -26,6 +26,7 @@ The candidate is not ready for daily use until all MVP gates are complete.
 | Routing | Discord receives app audio through BlackHole or VB-CABLE | Pending |
 | Backup safety | Browser and desktop backups round-trip both directions | Pending |
 | Upgrade safety | Fresh backup exists and previous artifact is retained before replacement | Pending |
+| Artifact traceability | macOS and Windows build artifact checksums are recorded | Pending |
 | Data safety | Delete/import/export failure paths avoid silent data loss | Covered by local tests; desktop/manual pass pending |
 | Known limitations | User-facing limitations are documented | Documented in release notes |
 
@@ -55,8 +56,10 @@ Record the result:
 | `npm run verify:release` | local dev | Passed | Desktop prerequisite report is non-blocking for browser/static verification |
 | `npm run verify:release:desktop` | macOS | Pending |  |
 | `npm run desktop:build` | macOS | Pending |  |
+| `npm run checksum:artifacts -- src-tauri/target/release/bundle` | macOS | Pending | Record generated `.dmg` checksum |
 | `npm run verify:release:desktop` | Windows | Pending |  |
 | `npm run desktop:build` | Windows | Pending |  |
+| `npm run checksum:artifacts -- src-tauri/target/release/bundle` | Windows | Pending | Record generated `.msi` checksum |
 
 ## Real Library Matrix
 

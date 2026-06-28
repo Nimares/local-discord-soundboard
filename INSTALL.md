@@ -41,6 +41,12 @@ Build unsigned desktop artifacts:
 npm run desktop:build
 ```
 
+Record checksums for generated artifacts:
+
+```bash
+npm run checksum:artifacts -- src-tauri/target/release/bundle
+```
+
 ## macOS Local Install
 
 Expected artifact type: `.dmg` or app bundle from the Tauri build output.
@@ -52,11 +58,12 @@ Personal install flow:
 3. Run `npm run check:desktop-prereqs` and fix any missing required item.
 4. Run `npm run verify:release:desktop`.
 5. Build with `npm run desktop:build`.
-6. Open the generated `.dmg` or app bundle.
-7. If macOS blocks the unsigned app, use System Settings privacy/security controls to allow the local app.
-8. Launch the app.
-9. Import the JSON backup if the existing desktop library is not present.
-10. Run the macOS checks in [RELEASE.md](RELEASE.md).
+6. Record artifact checksums with `npm run checksum:artifacts -- src-tauri/target/release/bundle`.
+7. Open the generated `.dmg` or app bundle.
+8. If macOS blocks the unsigned app, use System Settings privacy/security controls to allow the local app.
+9. Launch the app.
+10. Import the JSON backup if the existing desktop library is not present.
+11. Run the macOS checks in [RELEASE.md](RELEASE.md).
 
 Expected limitation:
 
@@ -73,11 +80,12 @@ Personal install flow:
 3. Run `npm run check:desktop-prereqs` and fix any missing required item.
 4. Run `npm run verify:release:desktop`.
 5. Build with `npm run desktop:build`.
-6. Run the generated installer.
-7. If Windows SmartScreen warns about the unsigned app, allow the local build only if it came from your clean checkout.
-8. Launch the app.
-9. Import the JSON backup if the existing desktop library is not present.
-10. Run the Windows checks in [RELEASE.md](RELEASE.md).
+6. Record artifact checksums with `npm run checksum:artifacts -- src-tauri/target/release/bundle`.
+7. Run the generated installer.
+8. If Windows SmartScreen warns about the unsigned app, allow the local build only if it came from your clean checkout.
+9. Launch the app.
+10. Import the JSON backup if the existing desktop library is not present.
+11. Run the Windows checks in [RELEASE.md](RELEASE.md).
 
 Expected limitation:
 
