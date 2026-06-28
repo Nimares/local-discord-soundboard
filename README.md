@@ -1,8 +1,8 @@
 # Sound Board
 
-A local soundboard prototype for online chats, primarily Discord.
+A local soundboard for online chats, primarily Discord.
 
-The current implementation is a dependency-free browser app. It focuses on the first required workflow: directly adding your own local sounds and building a reusable clip board.
+The current implementation is a dependency-free browser app packaged with Tauri for personal desktop use. It focuses on local clips, portable backups, global desktop hotkeys, and Discord routing through platform audio tools.
 
 ## Current Features
 
@@ -32,6 +32,7 @@ Before desktop packaging or release-candidate work, run the browser checklist in
 Desktop packaging notes, Tauri commands, and browser/desktop backup compatibility are tracked in [DESKTOP.md](DESKTOP.md).
 Unsigned desktop install and upgrade guidance is tracked in [INSTALL.md](INSTALL.md).
 Discord routing verification for macOS and Windows is tracked in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
+Versioned release notes are tracked in [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## Library Backups
 

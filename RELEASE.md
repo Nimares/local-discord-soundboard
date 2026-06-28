@@ -4,6 +4,8 @@ Use this checklist before cutting a personal desktop release candidate.
 
 Record each candidate pass in [RC_CHECKLIST.md](RC_CHECKLIST.md). The release checklist defines the process; the release-candidate checklist records platform-specific results and blockers.
 
+Versioned release notes are maintained in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+
 ## 1. Clean Checkout Verification
 
 ```bash

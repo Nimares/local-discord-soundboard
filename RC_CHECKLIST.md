@@ -17,7 +17,7 @@ The candidate is not ready for daily use until all MVP gates are complete.
 
 | Gate | Required Result | Status |
 | --- | --- | --- |
-| Static verification | `npm run verify:release` passes | Pending |
+| Static verification | `npm run verify:release` passes | Passed locally on 2026-06-28 |
 | Desktop verification | `npm run verify:release:desktop` passes on a machine with Rust/Cargo | Pending |
 | macOS desktop launch | Unsigned app launches and plays clips | Pending |
 | Windows desktop launch | Unsigned app launches and plays clips | Pending |
@@ -26,8 +26,8 @@ The candidate is not ready for daily use until all MVP gates are complete.
 | Routing | Discord receives app audio through BlackHole or VB-CABLE | Pending |
 | Backup safety | Browser and desktop backups round-trip both directions | Pending |
 | Upgrade safety | Fresh backup exists and previous artifact is retained before replacement | Pending |
-| Data safety | Delete/import/export failure paths avoid silent data loss | Pending |
-| Known limitations | User-facing limitations are documented | Pending |
+| Data safety | Delete/import/export failure paths avoid silent data loss | Covered by local tests; desktop/manual pass pending |
+| Known limitations | User-facing limitations are documented | Documented in release notes |
 
 ## Automated Verification
 
@@ -49,7 +49,7 @@ Record the result:
 
 | Command | Platform | Result | Notes |
 | --- | --- | --- | --- |
-| `npm run verify:release` | macOS | Pending |  |
+| `npm run verify:release` | local dev | Passed | Cargo unavailable, desktop check skipped by non-desktop verifier |
 | `npm run verify:release:desktop` | macOS | Pending |  |
 | `npm run desktop:build` | macOS | Pending |  |
 | `npm run verify:release:desktop` | Windows | Pending |  |
@@ -86,9 +86,9 @@ http://127.0.0.1:4173/?v=rc-YYYY-MM-DD
 
 Required checks:
 
-- App loads without console errors.
-- Desktop width has no overlapping controls.
-- Mobile width around 390px has no overlapping controls.
+- App loads without console errors. Local smoke passed on 2026-06-28.
+- Desktop width has no overlapping controls. Local smoke passed on 2026-06-28.
+- Mobile width around 390px has no overlapping controls. Local smoke passed on 2026-06-28.
 - Import a real audio clip.
 - Edit name, favorite, shortcut, tags, trim, volume, normalize, gain, fade in, and fade out.
 - Reload and confirm settings persist.
