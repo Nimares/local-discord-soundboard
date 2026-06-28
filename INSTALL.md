@@ -21,7 +21,15 @@ Run the release verifier:
 npm run verify:release
 ```
 
-Run the desktop verifier on a machine with Rust and Cargo:
+Check desktop prerequisites:
+
+```bash
+npm run check:desktop-prereqs
+```
+
+The prerequisite report must show Node.js, npm, `@tauri-apps/cli`, Rust, and Cargo as present before desktop release verification can pass.
+
+Run the desktop verifier on a machine with the required prerequisites:
 
 ```bash
 npm run verify:release:desktop
@@ -40,12 +48,15 @@ Expected artifact type: `.dmg` or app bundle from the Tauri build output.
 Personal install flow:
 
 1. Export a JSON library backup from the previous working build.
-2. Build with `npm run desktop:build`.
-3. Open the generated `.dmg` or app bundle.
-4. If macOS blocks the unsigned app, use System Settings privacy/security controls to allow the local app.
-5. Launch the app.
-6. Import the JSON backup if the existing desktop library is not present.
-7. Run the macOS checks in [RELEASE.md](RELEASE.md).
+2. Run `npm install`.
+3. Run `npm run check:desktop-prereqs` and fix any missing required item.
+4. Run `npm run verify:release:desktop`.
+5. Build with `npm run desktop:build`.
+6. Open the generated `.dmg` or app bundle.
+7. If macOS blocks the unsigned app, use System Settings privacy/security controls to allow the local app.
+8. Launch the app.
+9. Import the JSON backup if the existing desktop library is not present.
+10. Run the macOS checks in [RELEASE.md](RELEASE.md).
 
 Expected limitation:
 
@@ -58,12 +69,15 @@ Expected artifact type: `.msi` from the Tauri build output.
 Personal install flow:
 
 1. Export a JSON library backup from the previous working build.
-2. Build with `npm run desktop:build`.
-3. Run the generated installer.
-4. If Windows SmartScreen warns about the unsigned app, allow the local build only if it came from your clean checkout.
-5. Launch the app.
-6. Import the JSON backup if the existing desktop library is not present.
-7. Run the Windows checks in [RELEASE.md](RELEASE.md).
+2. Run `npm install`.
+3. Run `npm run check:desktop-prereqs` and fix any missing required item.
+4. Run `npm run verify:release:desktop`.
+5. Build with `npm run desktop:build`.
+6. Run the generated installer.
+7. If Windows SmartScreen warns about the unsigned app, allow the local build only if it came from your clean checkout.
+8. Launch the app.
+9. Import the JSON backup if the existing desktop library is not present.
+10. Run the Windows checks in [RELEASE.md](RELEASE.md).
 
 Expected limitation:
 

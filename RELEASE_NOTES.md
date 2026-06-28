@@ -73,6 +73,8 @@ Verified in the local development environment:
 
 Still required before promoting to final v1:
 
+- `npm install` on each desktop build machine
+- `npm run check:desktop-prereqs` with all required items present
 - `npm run verify:release:desktop` on a machine with Cargo installed
 - `npm run desktop:build` on macOS
 - `npm run desktop:build` on Windows

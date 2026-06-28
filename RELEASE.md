@@ -31,6 +31,7 @@ Follow [INSTALL.md](INSTALL.md) for unsigned local install, upgrade, and rollbac
 Desktop verification:
 
 ```bash
+npm run check:desktop-prereqs
 npm run verify:release:desktop
 ```
 

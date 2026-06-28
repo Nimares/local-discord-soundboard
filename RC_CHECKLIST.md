@@ -35,12 +35,14 @@ Run from a clean checkout:
 
 ```bash
 npm install
+npm run check:desktop-prereqs
 npm run verify:release
 ```
 
 Run on each desktop release machine after Rust, Cargo, and Tauri platform prerequisites are installed:
 
 ```bash
+npm run check:desktop-prereqs
 npm run verify:release:desktop
 npm run desktop:build
 ```
@@ -49,7 +51,8 @@ Record the result:
 
 | Command | Platform | Result | Notes |
 | --- | --- | --- | --- |
-| `npm run verify:release` | local dev | Passed | Cargo unavailable, desktop check skipped by non-desktop verifier |
+| `npm run check:desktop-prereqs` | local dev | Fails strict desktop readiness | Missing local `@tauri-apps/cli`, Rust compiler, and Cargo until `npm install` and Rust setup are complete |
+| `npm run verify:release` | local dev | Passed | Desktop prerequisite report is non-blocking for browser/static verification |
 | `npm run verify:release:desktop` | macOS | Pending |  |
 | `npm run desktop:build` | macOS | Pending |  |
 | `npm run verify:release:desktop` | Windows | Pending |  |
@@ -132,7 +135,7 @@ Record blockers as they are found. Fix only MVP blockers during the release-cand
 
 | Blocker | Platform | Severity | Resolution |
 | --- | --- | --- | --- |
-|  |  |  |  |
+| Desktop prerequisites are incomplete on the current local environment | local dev | High | Run `npm install`, install Rust/Cargo, then rerun `npm run check:desktop-prereqs` and `npm run verify:release:desktop` on the desktop build machine |
 
 ## Sign-Off
 
