@@ -309,7 +309,7 @@ function syncDesktopSettingsControls() {
   renderOutputDeviceOptions();
   els.outputDeviceSelect.value = state.desktopSettings.audioOutputDeviceId;
   if (!isGlobalHotkeyAvailable()) {
-    els.globalHotkeysStatus.textContent = "Available in the desktop app.";
+    els.globalHotkeysStatus.textContent = "Desktop-only. Use the packaged app to trigger clips while Discord is focused.";
   } else if (state.desktopSettings.globalHotkeysEnabled) {
     els.globalHotkeysStatus.textContent = state.globalHotkeysRegistered
       ? `${state.globalHotkeysRegistered} desktop hotkey${state.globalHotkeysRegistered === 1 ? "" : "s"} active. ${describeGlobalHotkeys()}`
@@ -318,9 +318,9 @@ function syncDesktopSettingsControls() {
     els.globalHotkeysStatus.textContent = `Disabled. ${describeGlobalHotkeys()}`;
   }
   if (!state.outputDeviceAvailable) {
-    els.outputDeviceStatus.textContent = "Output selection is unavailable in this browser/WebView. Use BlackHole, VB-CABLE, or system routing.";
+    els.outputDeviceStatus.textContent = "Device selection is unavailable here. Use BlackHole, VB-CABLE, or system routing.";
   } else if (state.desktopSettings.audioOutputDeviceId) {
-    els.outputDeviceStatus.textContent = "Selected output will be used for new clips and active playback when supported.";
+    els.outputDeviceStatus.textContent = "Selected output is used for new clips and active playback when supported.";
   } else {
     els.outputDeviceStatus.textContent = "Using the system default output device.";
   }

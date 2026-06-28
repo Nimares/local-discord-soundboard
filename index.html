@@ -19,7 +19,7 @@
         <div class="brand-row">
           <div class="brand-block">
             <h1>Sound Board</h1>
-            <p>Local clips for voice chat sessions.</p>
+            <p>Local desktop clips for Discord sessions.</p>
             <span class="version-label" id="app-version">v1.0.0-rc.1</span>
           </div>
           <label class="theme-switch" title="Toggle light or dark mode">
@@ -54,7 +54,7 @@
             <button id="import-library" class="secondary-btn" type="button">Import Library</button>
             <input id="library-input" type="file" accept="application/json,.json">
           </div>
-          <p class="library-copy">Back up this browser's board or merge sounds from a saved backup.</p>
+          <p class="library-copy">Export before upgrades or bulk deletes. Backups include audio and portable clip metadata.</p>
         </section>
 
         <section class="panel" aria-labelledby="routing-title">
@@ -62,7 +62,7 @@
             <h2 id="routing-title">Discord Route</h2>
           </div>
           <div class="route-steps">
-            <p>For Discord, route this app/browser output into a virtual microphone such as BlackHole, VB-CABLE, or a PipeWire/PulseAudio sink, then select that device as Discord input.</p>
+            <p>Route this app into a virtual microphone, then select that device as Discord input. Use BlackHole on macOS or VB-CABLE on Windows.</p>
           </div>
         </section>
 
@@ -75,7 +75,7 @@
               <input id="global-hotkeys-toggle" type="checkbox">
               <span>Global hotkeys</span>
             </label>
-            <p class="settings-copy" id="global-hotkeys-status">Available in the desktop app.</p>
+            <p class="settings-copy" id="global-hotkeys-status">Use the desktop app for Discord-focused shortcuts.</p>
             <label>
               Output device
               <select id="output-device-select">
@@ -83,7 +83,7 @@
               </select>
             </label>
             <button id="refresh-output-devices" class="secondary-btn" type="button">Refresh Devices</button>
-            <p class="settings-copy" id="output-device-status">Browser support depends on the platform.</p>
+            <p class="settings-copy" id="output-device-status">Use system routing when device selection is unavailable.</p>
           </div>
         </section>
 
@@ -148,7 +148,7 @@
 
         <section class="empty-state" id="empty-state">
           <h2>No sounds yet</h2>
-          <p>Add local audio files to build your board. Clips stay in this browser on this machine.</p>
+          <p>Add local audio files to build your board. Clips stay on this machine and can be moved with JSON backups.</p>
         </section>
       </section>
     </main>
