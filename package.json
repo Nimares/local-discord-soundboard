@@ -13,7 +13,10 @@
     "verify:release": "node scripts/verify-release.mjs",
     "verify:release:desktop": "node scripts/verify-release.mjs --desktop",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "desktop:build:app": "tauri build --bundles app",
+    "desktop:build:dmg": "tauri build --bundles dmg",
+    "desktop:build:msi": "tauri build --bundles msi"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"
