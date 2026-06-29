@@ -32,6 +32,6 @@
     "shortDescription": "Local soundboard for Discord and online chats",
     "longDescription": "A local-first desktop soundboard for Discord and online chat sessions, with portable JSON library backups and no cloud account.",
     "category": "Music",
-    "icon": ["icons/icon.svg"]
+    "icon": ["icons/icon.png"]
   }
 }
