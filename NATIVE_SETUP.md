@@ -54,6 +54,14 @@ npm run checksum:artifacts -- src-tauri/target/release/bundle
 
 Then complete the macOS checks in [RELEASE.md](RELEASE.md) and routing checks in [DISCORD_ROUTING.md](DISCORD_ROUTING.md).
 
+Optional DMG packaging:
+
+```bash
+npm run desktop:build:dmg
+```
+
+If `hdiutil` reports `Device not configured`, use the default `.app` bundle for release-candidate QA and create the DMG on a host that supports disk image creation.
+
 ## Windows
 
 Required setup:
@@ -68,7 +76,7 @@ Verification:
 ```bash
 npm run check:desktop-prereqs
 npm run verify:release:desktop
-npm run desktop:build
+npm run desktop:build:msi
 ```
 
 After building:

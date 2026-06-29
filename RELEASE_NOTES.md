@@ -54,7 +54,7 @@ If the new build fails, relaunch the previous known-good build and import the JS
 
 - Desktop builds are unsigned and not notarized.
 - Public installer polish is not configured.
-- The checked-in SVG icon is still a placeholder.
+- DMG packaging may require a macOS host that supports `hdiutil` disk image creation; the default macOS app bundle build is the release-candidate fallback.
 - Desktop verification requires Rust, Cargo, and platform-specific Tauri prerequisites.
 - Output-device selection depends on WebView support for `setSinkId`.
 - Native low-level audio routing is not part of this release candidate.
@@ -76,8 +76,9 @@ Still required before promoting to final v1:
 - `npm ci` on each desktop build machine
 - `npm run check:desktop-prereqs` with all required items present
 - `npm run verify:release:desktop` on a machine with Cargo installed
-- `npm run desktop:build` on macOS
-- `npm run desktop:build` on Windows
+- `npm run desktop:build` on macOS for the app bundle
+- `npm run desktop:build:msi` on Windows
+- Optional `npm run desktop:build:dmg` on a compatible macOS host
 - macOS Discord routing with BlackHole
 - Windows Discord routing with VB-CABLE
 - Global hotkeys while Discord is focused on both platforms

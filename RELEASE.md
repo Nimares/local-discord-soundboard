@@ -52,7 +52,7 @@ Expected current limitations:
 
 - Builds are unsigned and not notarized.
 - Store packaging is not configured.
-- The checked-in SVG icon is a placeholder.
+- DMG packaging may require a macOS host that supports `hdiutil` disk image creation.
 - Native global hotkeys and output-device selection require verification in the Tauri app on each platform.
 - Output-device selection still depends on WebView support for audio output APIs.
 

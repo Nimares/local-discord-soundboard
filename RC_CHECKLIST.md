@@ -18,7 +18,7 @@ The candidate is not ready for daily use until all MVP gates are complete.
 | Gate | Required Result | Status |
 | --- | --- | --- |
 | Static verification | `npm run verify:release` passes | Passed locally on 2026-06-28 |
-| Desktop verification | `npm run verify:release:desktop` passes on a machine with Rust/Cargo | Pending |
+| Desktop verification | `npm run verify:release:desktop` passes on a machine with Rust/Cargo | Passed locally on 2026-06-29 |
 | macOS desktop launch | Unsigned app launches and plays clips | Pending |
 | Windows desktop launch | Unsigned app launches and plays clips | Pending |
 | Global hotkeys | Clip hotkeys trigger while Discord is focused | Pending |
@@ -52,13 +52,14 @@ Record the result:
 
 | Command | Platform | Result | Notes |
 | --- | --- | --- | --- |
-| `npm run check:desktop-prereqs` | local dev | Fails strict desktop readiness | Local Tauri CLI is installed; Rust compiler and Cargo are still missing |
+| `npm run check:desktop-prereqs` | local dev | Passed | Node.js, npm, Tauri CLI, Rust, Cargo, and Xcode command line tools present |
 | `npm run verify:release` | local dev | Passed | Desktop prerequisite report is non-blocking for browser/static verification |
-| `npm run verify:release:desktop` | macOS | Pending |  |
-| `npm run desktop:build` | macOS | Pending |  |
-| `npm run checksum:artifacts -- src-tauri/target/release/bundle` | macOS | Pending | Record generated `.dmg` checksum |
+| `npm run verify:release:desktop` | macOS | Passed | Local Rust/Tauri check passes |
+| `npm run desktop:build` | macOS | Passed | Generated `Sound Board.app` |
+| `npm run checksum:artifacts -- src-tauri/target/release/bundle/macos` | macOS | Passed | `sound-board` SHA-256 `3636f56c9abd729bd26fb333431d1adaa050ec45c6ed557c8268bae4fab1920c` |
+| `npm run desktop:build:dmg` | macOS | Blocked locally | `hdiutil: create failed - Device not configured`; use `.app` bundle for local QA or build DMG on compatible host |
 | `npm run verify:release:desktop` | Windows | Pending |  |
-| `npm run desktop:build` | Windows | Pending |  |
+| `npm run desktop:build:msi` | Windows | Pending |  |
 | `npm run checksum:artifacts -- src-tauri/target/release/bundle` | Windows | Pending | Record generated `.msi` checksum |
 
 ## Real Library Matrix
@@ -138,7 +139,7 @@ Record blockers as they are found. Fix only MVP blockers during the release-cand
 
 | Blocker | Platform | Severity | Resolution |
 | --- | --- | --- | --- |
-| Rust/Cargo are missing on the current local environment | local dev | High | Install Rust/Cargo, then rerun `npm run check:desktop-prereqs` and `npm run verify:release:desktop` on the desktop build machine |
+| DMG creation is unavailable in the current local environment | macOS local dev | Medium | `hdiutil` reports `Device not configured`; use generated `.app` for local release-candidate QA or create DMG on a compatible macOS host |
 
 ## Sign-Off
 
